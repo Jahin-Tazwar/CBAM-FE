@@ -1,0 +1,9 @@
+{
+  "name": "CBAM-Certify",
+  "description": "Enterprise Carbon Auditing Platform for CBAM compliance, featuring AI-driven audits, real-time dashboards, and secure data management.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone",
+    "geolocation"
+  ]
+}
