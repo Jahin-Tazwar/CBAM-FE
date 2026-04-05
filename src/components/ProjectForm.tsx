@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Factory, Package, Calendar, ArrowRight, ArrowLeft, Loader2, Sparkles, CheckCircle2 } from 'lucide-react';
+import { Factory, Package, Calendar, ArrowRight, ArrowLeft, Loader2, Sparkles, CheckCircle2, Building2 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { cn } from '../lib/utils';
 import { useProjects } from '../hooks/useProjects';
@@ -10,7 +10,7 @@ interface ProjectFormProps {
   onCancel?: () => void;
 }
 
-type Step = 'factory' | 'product' | 'period';
+type Step = 'factory' | 'importer' | 'product' | 'period';
 
 export function ProjectForm({ onSuccess, onCancel }: ProjectFormProps) {
   const { createProject } = useProjects();
@@ -23,6 +23,9 @@ export function ProjectForm({ onSuccess, onCancel }: ProjectFormProps) {
     factory_address: '',
     factory_country: 'Bangladesh',
     installation_name: '',
+    importer_name: '',
+    importer_country: 'Germany',
+    importer_eori_number: '',
     product_name: '',
     cn_code: '',
     production_volume: '',
@@ -73,6 +76,9 @@ export function ProjectForm({ onSuccess, onCancel }: ProjectFormProps) {
         factory_address: formData.factory_address,
         factory_country: formData.factory_country,
         installation_name: formData.installation_name || undefined,
+        importer_name: formData.importer_name,
+        importer_country: formData.importer_country,
+        importer_eori_number: formData.importer_eori_number || undefined,
         product_name: formData.product_name,
         cn_code: formData.cn_code,
         production_volume: parseFloat(formData.production_volume),
@@ -89,6 +95,7 @@ export function ProjectForm({ onSuccess, onCancel }: ProjectFormProps) {
 
   const steps: { id: Step; title: string; icon: React.ReactNode }[] = [
     { id: 'factory', title: 'Factory Info', icon: <Factory size={18} /> },
+    { id: 'importer', title: 'Importer Info', icon: <Building2 size={18} /> },
     { id: 'product', title: 'Product Info', icon: <Package size={18} /> },
     { id: 'period', title: 'Reporting Period', icon: <Calendar size={18} /> }
   ];
@@ -185,6 +192,69 @@ export function ProjectForm({ onSuccess, onCancel }: ProjectFormProps) {
                   value={formData.installation_name}
                   onChange={handleChange}
                   placeholder="Specific production line or facility"
+                  className="w-full px-5 py-3 bg-gray-50 border border-gray-100 rounded-2xl focus:ring-2 focus:ring-emerald-500 focus:bg-white outline-none transition-all font-medium"
+                />
+              </div>
+            </motion.div>
+          )}
+
+          {step === 'importer' && (
+            <motion.div
+              key="importer"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+              className="space-y-6"
+            >
+              <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 mb-4">
+                <p className="text-sm text-amber-800">
+                  The EU Importer is the entity responsible for CBAM reporting under EU Regulation 2023/956.
+                </p>
+              </div>
+              <div className="grid grid-cols-2 gap-6">
+                <div className="space-y-2">
+                  <label className="text-xs font-bold text-gray-400 uppercase tracking-widest">EU Importer Name</label>
+                  <input
+                    type="text"
+                    name="importer_name"
+                    value={formData.importer_name}
+                    onChange={handleChange}
+                    placeholder="e.g. ABC GmbH"
+                    className="w-full px-5 py-3 bg-gray-50 border border-gray-100 rounded-2xl focus:ring-2 focus:ring-emerald-500 focus:bg-white outline-none transition-all font-medium"
+                    required
+                  />
+                </div>
+                <div className="space-y-2">
+                  <label className="text-xs font-bold text-gray-400 uppercase tracking-widest">Importer Country</label>
+                  <select
+                    name="importer_country"
+                    value={formData.importer_country}
+                    onChange={handleChange}
+                    className="w-full px-5 py-3 bg-gray-50 border border-gray-100 rounded-2xl focus:ring-2 focus:ring-emerald-500 focus:bg-white outline-none transition-all font-medium"
+                  >
+                    <option value="Germany">Germany</option>
+                    <option value="France">France</option>
+                    <option value="Italy">Italy</option>
+                    <option value="Spain">Spain</option>
+                    <option value="Netherlands">Netherlands</option>
+                    <option value="Poland">Poland</option>
+                    <option value="Belgium">Belgium</option>
+                    <option value="Austria">Austria</option>
+                    <option value="Sweden">Sweden</option>
+                    <option value="Denmark">Denmark</option>
+                    <option value="Finland">Finland</option>
+                    <option value="Other EU">Other EU Country</option>
+                  </select>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <label className="text-xs font-bold text-gray-400 uppercase tracking-widest">EORI Number (Optional)</label>
+                <input
+                  type="text"
+                  name="importer_eori_number"
+                  value={formData.importer_eori_number}
+                  onChange={handleChange}
+                  placeholder="e.g. DE123456789012345"
                   className="w-full px-5 py-3 bg-gray-50 border border-gray-100 rounded-2xl focus:ring-2 focus:ring-emerald-500 focus:bg-white outline-none transition-all font-medium"
                 />
               </div>
@@ -296,7 +366,8 @@ export function ProjectForm({ onSuccess, onCancel }: ProjectFormProps) {
       <div className="p-8 border-t border-gray-100 bg-gray-50/50 flex justify-between items-center">
         <button
           onClick={() => {
-            if (step === 'product') setStep('factory');
+            if (step === 'importer') setStep('factory');
+            if (step === 'product') setStep('importer');
             if (step === 'period') setStep('product');
             if (step === 'factory' && onCancel) onCancel();
           }}
@@ -312,7 +383,7 @@ export function ProjectForm({ onSuccess, onCancel }: ProjectFormProps) {
         {step === 'period' ? (
           <button
             onClick={handleSubmit}
-            disabled={isSubmitting || !formData.factory_name || !formData.product_name}
+            disabled={isSubmitting || !formData.factory_name || !formData.importer_name || !formData.product_name}
             className="flex items-center gap-2 px-8 py-3 bg-emerald-600 text-white rounded-2xl font-bold hover:bg-emerald-700 transition-all shadow-lg shadow-emerald-100 disabled:opacity-50"
           >
             {isSubmitting ? <Loader2 size={18} className="animate-spin" /> : <CheckCircle2 size={18} />}
@@ -321,7 +392,8 @@ export function ProjectForm({ onSuccess, onCancel }: ProjectFormProps) {
         ) : (
           <button
             onClick={() => {
-              if (step === 'factory') setStep('product');
+              if (step === 'factory') setStep('importer');
+              if (step === 'importer') setStep('product');
               if (step === 'product') setStep('period');
             }}
             className="flex items-center gap-2 px-8 py-3 bg-gray-900 text-white rounded-2xl font-bold hover:bg-emerald-600 transition-all shadow-lg shadow-gray-100"

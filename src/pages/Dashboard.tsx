@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { 
   Plus, 
   Search, 
@@ -11,7 +11,8 @@ import {
   List as ListIcon,
   Factory,
   Zap,
-  Loader2
+  Loader2,
+  FileText
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useAudit } from '../hooks/useAudit';
@@ -24,6 +25,7 @@ import { ProjectCard } from '../components/ProjectCard';
 import { AuditCard } from '../components/AuditCard';
 import { useNavigate } from 'react-router-dom';
 import { AuditResult } from '../types';
+import { supabase } from '../lib/supabase';
 
 export function Dashboard() {
   const navigate = useNavigate();
@@ -32,6 +34,8 @@ export function Dashboard() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [selectedAudit, setSelectedAudit] = useState<AuditResult | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
+  const [reportCount, setReportCount] = useState(0);
+  const [totalEmissions, setTotalEmissions] = useState(0);
 
   const filteredProjects = useMemo(() => {
     return projects.filter(p => 
@@ -50,6 +54,22 @@ export function Dashboard() {
     };
   }, [audits, projects]);
 
+  useEffect(() => {
+    async function fetchReportStats() {
+      const { data: reports } = await supabase
+        .from('cbam_reports')
+        .select('emissions_total')
+        .limit(100);
+      
+      if (reports) {
+        setReportCount(reports.length);
+        const total = reports.reduce((acc, r) => acc + (r.emissions_total || 0), 0);
+        setTotalEmissions(total);
+      }
+    }
+    fetchReportStats();
+  }, []);
+
   return (
     <div className="max-w-7xl mx-auto space-y-10 pb-20">
       {/* Header & Stats */}
@@ -65,7 +85,7 @@ export function Dashboard() {
             </div>
             <div>
               <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Total Emissions</p>
-              <p className="text-lg font-black text-gray-900">{stats.totalEmissions} <span className="text-xs font-bold text-gray-400">tCO2e</span></p>
+              <p className="text-lg font-black text-gray-900">{totalEmissions.toFixed(2)} <span className="text-xs font-bold text-gray-400">tCO2e</span></p>
             </div>
           </div>
           <div className="bg-white px-6 py-3 rounded-3xl border border-gray-100 shadow-sm flex items-center gap-4">
@@ -75,6 +95,15 @@ export function Dashboard() {
             <div>
               <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Verified Audits</p>
               <p className="text-lg font-black text-gray-900">{stats.verifiedCount}</p>
+            </div>
+          </div>
+          <div className="bg-white px-6 py-3 rounded-3xl border border-gray-100 shadow-sm flex items-center gap-4">
+            <div className="w-10 h-10 bg-blue-50 rounded-2xl flex items-center justify-center text-blue-600">
+              <FileText size={20} />
+            </div>
+            <div>
+              <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">CBAM Reports</p>
+              <p className="text-lg font-black text-gray-900">{reportCount}</p>
             </div>
           </div>
         </div>

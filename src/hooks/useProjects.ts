@@ -1,15 +1,22 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from './useAuth';
 import { Project } from '../types';
 
+let projectsCache: Project[] | null = null;
+
 export function useProjects() {
   const { user } = useAuth();
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [projects, setProjects] = useState<Project[]>(projectsCache || []);
+  const [loading, setLoading] = useState(!projectsCache);
 
-  const fetchProjects = async () => {
+  const fetchProjects = useCallback(async () => {
     if (!user) return;
+    if (projectsCache && projectsCache.length > 0) {
+      setProjects(projectsCache);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     const { data, error } = await supabase
       .from('projects')
@@ -19,14 +26,18 @@ export function useProjects() {
     if (error) {
       console.error('Error fetching projects:', error);
     } else {
-      setProjects(data || []);
+      const projectsData = data || [];
+      setProjects(projectsData);
+      if (projectsData.length > 0) {
+        (projectsCache as any) = projectsData;
+      }
     }
     setLoading(false);
-  };
+  }, [user]);
 
   useEffect(() => {
     fetchProjects();
-  }, [user]);
+  }, [fetchProjects]);
 
   const createProject = async (projectData: Omit<Project, 'id' | 'user_id' | 'created_at'>) => {
     if (!user) throw new Error('User not authenticated');

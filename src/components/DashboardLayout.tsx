@@ -23,8 +23,8 @@ export function DashboardLayout() {
       <Navbar />
       <div className="flex pt-16">
         <Sidebar />
-        <main className="flex-1 lg:ml-64 p-4 sm:p-8 min-h-[calc(100vh-64px)]">
-          <div className="max-w-6xl mx-auto">
+        <main className="flex-1 p-4 sm:p-8 min-h-[calc(100vh-64px)]">
+          <div className="w-full px-4">
             <Outlet />
           </div>
         </main>

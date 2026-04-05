@@ -1,0 +1,224 @@
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { supabase } from '../lib/supabase';
+import { useAuth } from './useAuth';
+import { EnergyDataRecord, FileSummary } from '../lib/api';
+import { toggleEnergyRecord, toggleFileRecords, listProjectFiles } from '../lib/api';
+
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+
+const dataCache = new Map<string, { records: EnergyDataRecord[]; files: FileSummary[] }>();
+
+export function useEnergyData(projectId?: string) {
+  const { user, session } = useAuth();
+  const cachedData = projectId ? dataCache.get(projectId) : undefined;
+  const [energyRecords, setEnergyRecords] = useState<EnergyDataRecord[]>(cachedData?.records || []);
+  const [loading, setLoading] = useState(!cachedData);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [result, setResult] = useState<{ status: string; message?: string; energy_data_id?: string; duplicates_found?: any[]; warnings?: string[] } | null>(null);
+  const [uploadedFiles, setUploadedFiles] = useState<FileSummary[]>(cachedData?.files || []);
+
+  const fetchEnergyData = useCallback(async (silent = false) => {
+    if (!user || !projectId) return;
+
+    if (dataCache.has(projectId)) {
+      const cached = dataCache.get(projectId)!;
+      setEnergyRecords(cached.records);
+      setUploadedFiles(cached.files);
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+
+    try {
+      const baseUrl = API_BASE_URL.replace(/\/$/, '');
+      const targetUrl = `${baseUrl}/energy/${projectId}`;
+      
+      const { data: { session: currentSession } } = await supabase.auth.getSession();
+      if (!currentSession) throw new Error('Not authenticated');
+
+      const response = await fetch(targetUrl, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${currentSession.access_token}`,
+          'Content-Type': 'application/json'
+        }
+      });
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch energy data');
+      }
+
+      const data = await response.json();
+      const records = data.records || [];
+      setEnergyRecords(records);
+
+      const filesData = await listProjectFiles(projectId);
+      const files = filesData.files || [];
+      setUploadedFiles(files);
+
+      dataCache.set(projectId, { records, files });
+    } catch (error) {
+      console.error('Error fetching energy data:', error);
+    }
+    setLoading(false);
+  }, [user, projectId]);
+
+  const fetchFiles = useCallback(async () => {
+    if (!user || !projectId) return;
+    try {
+      const data = await listProjectFiles(projectId);
+      setUploadedFiles(data.files || []);
+    } catch (error) {
+      console.error('Error fetching files:', error);
+    }
+  }, [user, projectId]);
+
+  useEffect(() => {
+    fetchEnergyData();
+  }, [fetchEnergyData]);
+
+  const uploadBill = async (file: File) => {
+    if (!user || !session || !projectId) throw new Error('User or project not authenticated');
+    
+    setIsProcessing(true);
+    setResult({ status: 'uploading' });
+
+    try {
+      const { data: { session: currentSession }, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !currentSession) {
+        throw new Error('Your session has expired. Please log out and log back in.');
+      }
+
+      const timestamp = Date.now();
+      const uniqueFileName = `${timestamp}_${file.name}`;
+      const filePath = `raw/${user.id}/${uniqueFileName}`;
+      
+      const { error: uploadError } = await supabase.storage
+        .from('cbam_uploads')
+        .upload(filePath, file, { upsert: false });
+
+      if (uploadError) throw uploadError;
+
+      setResult({ status: 'processing' });
+
+      const baseUrl = API_BASE_URL.replace(/\/$/, '');
+      const targetUrl = `${baseUrl}/upload-bill`;
+      
+      const response = await fetch(targetUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${currentSession.access_token}`,
+        },
+        body: JSON.stringify({ 
+          file_path: filePath,
+          project_id: projectId
+        })
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({ detail: 'Failed to process bill' }));
+        throw new Error(errorData.detail || 'Failed to process bill');
+      }
+
+      const data = await response.json();
+      
+      setResult({ 
+        status: 'success', 
+        message: `Saved ${data.records_saved || 1} records`,
+        energy_data_id: data.records?.[0]?.energy_data_id || data.energy_data_id,
+        duplicates_found: data.duplicates_found || null,
+        warnings: data.warnings || null
+      });
+
+      dataCache.delete(projectId);
+      await fetchEnergyData(true);
+      
+      setIsProcessing(false);
+      return data;
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'An unexpected error occurred';
+      console.error('Upload bill error:', err);
+      setResult({ status: 'error', message: errorMessage });
+      setIsProcessing(false);
+      throw err;
+    }
+  };
+
+  const toggleRecord = async (recordId: string) => {
+    const prevRecords = [...energyRecords];
+    const newRecords = prevRecords.map(r => 
+      r.id === recordId ? { ...r, is_active: !r.is_active } : r
+    );
+    setEnergyRecords(newRecords);
+
+    if (projectId && dataCache.has(projectId)) {
+      const cached = dataCache.get(projectId)!;
+      dataCache.set(projectId, { ...cached, records: newRecords });
+    }
+    
+    try {
+      await toggleEnergyRecord(recordId);
+    } catch (error) {
+      setEnergyRecords(prevRecords);
+      if (projectId && dataCache.has(projectId)) {
+        const cached = dataCache.get(projectId)!;
+        dataCache.set(projectId, { ...cached, records: prevRecords });
+      }
+      console.error('Error toggling record:', error);
+      throw error;
+    }
+  };
+
+  const toggleFileRecordsAction = async (sourceFile: string) => {
+    if (!projectId) return;
+    const prevRecords = [...energyRecords];
+    const prevFiles = [...uploadedFiles];
+    
+    const fileData = uploadedFiles.find(f => f.source_file === sourceFile);
+    const willDisable = fileData?.active_count !== 0;
+    
+    const newRecords = prevRecords.map(r => 
+      r.source_file === sourceFile ? { ...r, is_active: !willDisable } : r
+    );
+    const newFiles = prevFiles.map(f => 
+      f.source_file === sourceFile 
+        ? { ...f, active_count: willDisable ? 0 : f.record_count }
+        : f
+    );
+    
+    setEnergyRecords(newRecords);
+    setUploadedFiles(newFiles);
+
+    if (dataCache.has(projectId)) {
+      dataCache.set(projectId, { records: newRecords, files: newFiles });
+    }
+    
+    try {
+      await toggleFileRecords(projectId, sourceFile);
+    } catch (error) {
+      setEnergyRecords(prevRecords);
+      setUploadedFiles(prevFiles);
+      if (dataCache.has(projectId)) {
+        dataCache.set(projectId, { records: prevRecords, files: prevFiles });
+      }
+      console.error('Error toggling file records:', error);
+      throw error;
+    }
+  };
+
+  return { 
+    energyRecords, 
+    loading, 
+    fetchEnergyData, 
+    uploadBill,
+    isProcessing, 
+    result,
+    setResult,
+    uploadedFiles,
+    fetchFiles,
+    toggleRecord,
+    toggleFileRecords: toggleFileRecordsAction
+  };
+}
