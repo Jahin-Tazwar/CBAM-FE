@@ -4,7 +4,7 @@ import { useAuth } from './useAuth';
 import { EnergyDataRecord, FileSummary } from '../lib/api';
 import { toggleEnergyRecord, toggleFileRecords, listProjectFiles } from '../lib/api';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+const API_BASE_URL = import.meta.env.VITE_API_URL;
 
 const dataCache = new Map<string, { records: EnergyDataRecord[]; files: FileSummary[] }>();
 

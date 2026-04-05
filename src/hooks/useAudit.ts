@@ -3,7 +3,7 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from './useAuth';
 import { AuditResult } from '../types';
 
-const FASTAPI_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+const FASTAPI_URL = import.meta.env.VITE_API_URL;
 
 export function useAudit(projectId?: string) {
   const { user, session } = useAuth();
