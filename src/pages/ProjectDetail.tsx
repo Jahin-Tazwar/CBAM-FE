@@ -502,36 +502,34 @@ export function ProjectDetail() {
               )}
             </div>
 
-            {/* Energy Breakdown & Methodology - Side by Side */}
-            <div className="grid lg:grid-cols-2 gap-6 overflow-hidden">
-              {/* Energy Breakdown Table */}
-              {(() => {
-                if (!emissionsData) return null;
-                
-                const fuelTypes = ['electricity', 'natural_gas', 'diesel', 'coal', 'lpg', 'steam', 'fuel_oil'];
-                const breakdown = fuelTypes
-                  .map(etype => ({
-                    type: etype,
-                    value: Number(emissionsData.by_fuel_type?.[etype] ?? 0)
-                  }))
-                  .filter(item => item.value > 0)
-                  .sort((a, b) => b.value - a.value);
-                
-                const total = breakdown.reduce((sum, item) => sum + item.value, 0);
-                
-                if (breakdown.length === 0) {
-                  return (
-                    <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 overflow-hidden min-w-0">
-                      <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-                        <Zap size={20} className="text-emerald-600" />
-                        Energy Breakdown
-                      </h3>
-                      <div className="h-[200px] flex items-center justify-center text-gray-400">
-                        No emissions data available
-                      </div>
+            {/* Energy Breakdown Table */}
+            {(() => {
+              if (!emissionsData) return null;
+              
+              const fuelTypes = ['electricity', 'natural_gas', 'diesel', 'coal', 'lpg', 'steam', 'fuel_oil'];
+              const breakdown = fuelTypes
+                .map(etype => ({
+                  type: etype,
+                  value: Number(emissionsData.by_fuel_type?.[etype] ?? 0)
+                }))
+                .filter(item => item.value > 0)
+                .sort((a, b) => b.value - a.value);
+              
+              const total = breakdown.reduce((sum, item) => sum + item.value, 0);
+              
+              if (breakdown.length === 0) {
+                return (
+                  <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+                    <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+                      <Zap size={20} className="text-emerald-600" />
+                      Energy Breakdown
+                    </h3>
+                    <div className="h-[200px] flex items-center justify-center text-gray-400">
+                      No emissions data available
                     </div>
-                  );
-                }
+                  </div>
+                );
+              }
                 
                   return (
                     <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 overflow-hidden min-w-0">
@@ -615,30 +613,29 @@ export function ProjectDetail() {
                       </table>
                     </div>
                   </div>
-                );
-              })()}
+              );
+            })()}
 
-              {/* Methodology Panel */}
-              <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 overflow-hidden min-w-0">
-                <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-                  <Info size={20} className="text-emerald-600" />
-                  Methodology
-                </h3>
-                <ul className="space-y-3">
-                  <li className="flex items-start gap-3 text-sm text-gray-600">
-                    <CheckCircle2 size={16} className="text-emerald-500 mt-0.5 flex-shrink-0" />
-                    <span>Emissions calculated using default factors (IEA 2025)</span>
-                  </li>
-                  <li className="flex items-start gap-3 text-sm text-gray-600">
-                    <CheckCircle2 size={16} className="text-emerald-500 mt-0.5 flex-shrink-0" />
-                    <span>Scope 2 calculated using grid factor for {project?.factory_country || 'Unknown'}</span>
-                  </li>
-                  <li className="flex items-start gap-3 text-sm text-gray-600">
-                    <CheckCircle2 size={16} className="text-emerald-500 mt-0.5 flex-shrink-0" />
-                    <span>No supplier-specific data provided</span>
-                  </li>
-                </ul>
-              </div>
+            {/* Methodology Panel */}
+            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+              <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+                <Info size={20} className="text-emerald-600" />
+                Methodology
+              </h3>
+              <ul className="space-y-3">
+                <li className="flex items-start gap-3 text-sm text-gray-600">
+                  <CheckCircle2 size={16} className="text-emerald-500 mt-0.5 flex-shrink-0" />
+                  <span>Emissions calculated using default factors (IEA 2025)</span>
+                </li>
+                <li className="flex items-start gap-3 text-sm text-gray-600">
+                  <CheckCircle2 size={16} className="text-emerald-500 mt-0.5 flex-shrink-0" />
+                  <span>Scope 2 calculated using grid factor for {project?.factory_country || 'Unknown'}</span>
+                </li>
+                <li className="flex items-start gap-3 text-sm text-gray-600">
+                  <CheckCircle2 size={16} className="text-emerald-500 mt-0.5 flex-shrink-0" />
+                  <span>No supplier-specific data provided</span>
+                </li>
+              </ul>
             </div>
 
           </div>
