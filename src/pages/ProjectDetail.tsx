@@ -536,12 +536,31 @@ export function ProjectDetail() {
                         <tbody className="divide-y divide-gray-50">
                           {breakdown.map(item => {
                             const pct = total > 0 ? (item.value / total) * 100 : 0;
-                            const colorClass = energyTypeColors[item.type] || 'bg-gray-100 text-gray-600';
+                            const barColors: Record<string, string> = {
+                              electricity: 'bg-yellow-500',
+                              natural_gas: 'bg-orange-500',
+                              diesel: 'bg-red-500',
+                              coal: 'bg-gray-600',
+                              lpg: 'bg-purple-500',
+                              steam: 'bg-blue-500',
+                              fuel_oil: 'bg-amber-600'
+                            };
+                            const dotColors: Record<string, string> = {
+                              electricity: 'bg-yellow-400',
+                              natural_gas: 'bg-orange-400',
+                              diesel: 'bg-red-400',
+                              coal: 'bg-gray-500',
+                              lpg: 'bg-purple-400',
+                              steam: 'bg-blue-400',
+                              fuel_oil: 'bg-amber-500'
+                            };
+                            const barColor = barColors[item.type] || 'bg-gray-400';
+                            const dotColor = dotColors[item.type] || 'bg-gray-400';
                             return (
-                              <tr key={item.type} className="hover:bg-gray-50 transition-colors">
+                              <tr key={item.type} className="hover:bg-gray-50 transition-colors group">
                                 <td className="px-3 py-3">
                                   <div className="flex items-center gap-2">
-                                    <span className={cn("w-2 h-2 rounded-full", colorClass.split(' ')[0].replace('bg-', 'bg-'))} />
+                                    <span className={cn("w-2.5 h-2.5 rounded-full", dotColor)} />
                                     <span className="text-sm font-medium text-gray-900 capitalize">{item.type.replace('_', ' ')}</span>
                                   </div>
                                 </td>
@@ -554,7 +573,7 @@ export function ProjectDetail() {
                                 <td className="px-3 py-3">
                                   <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
                                     <div 
-                                      className={cn("h-full rounded-full", colorClass.split(' ')[0])}
+                                      className={cn("h-full rounded-full", barColor)}
                                       style={{ width: `${pct}%` }}
                                     />
                                   </div>
