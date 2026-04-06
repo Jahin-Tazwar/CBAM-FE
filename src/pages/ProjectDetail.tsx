@@ -462,9 +462,18 @@ export function ProjectDetail() {
                     {scope === 'scope1' ? 'Scope 1' : scope === 'scope2' ? 'Scope 2' : 'Total'}
                   </button>
                 ))}
-              </div>
-              
-              {monthlyEmissions.length > 0 ? (
+                </div>
+                
+                {projectDataLoading ? (
+                  <div className="space-y-4">
+                    <div className="flex gap-2">
+                      <div className="h-9 w-20 bg-gray-100 rounded-lg animate-pulse" />
+                      <div className="h-9 w-20 bg-gray-100 rounded-lg animate-pulse" />
+                      <div className="h-9 w-20 bg-gray-100 rounded-lg animate-pulse" />
+                    </div>
+                    <div className="h-[250px] bg-gray-100 rounded-xl animate-pulse" />
+                  </div>
+                ) : monthlyEmissions.length > 0 ? (
                 <ResponsiveContainer width="100%" height={250}>
                   <LineChart data={monthlyEmissions}>
                     <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
@@ -633,26 +642,43 @@ export function ProjectDetail() {
             })()}
 
             {/* Methodology Panel */}
-            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
-              <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-                <Info size={20} className="text-emerald-600" />
-                Methodology
-              </h3>
-              <ul className="space-y-3">
-                <li className="flex items-start gap-3 text-sm text-gray-600">
-                  <CheckCircle2 size={16} className="text-emerald-500 mt-0.5 flex-shrink-0" />
-                  <span>Emissions calculated using default factors (IEA 2025)</span>
-                </li>
-                <li className="flex items-start gap-3 text-sm text-gray-600">
-                  <CheckCircle2 size={16} className="text-emerald-500 mt-0.5 flex-shrink-0" />
-                  <span>Scope 2 calculated using grid factor for {project?.factory_country || 'Unknown'}</span>
-                </li>
-                <li className="flex items-start gap-3 text-sm text-gray-600">
-                  <CheckCircle2 size={16} className="text-emerald-500 mt-0.5 flex-shrink-0" />
-                  <span>No supplier-specific data provided</span>
-                </li>
-              </ul>
-            </div>
+            {projectDataLoading ? (
+              <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+                <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+                  <Info size={20} className="text-emerald-600" />
+                  Methodology
+                </h3>
+                <div className="space-y-3">
+                  {[1, 2, 3].map(i => (
+                    <div key={i} className="flex items-start gap-3">
+                      <div className="w-4 h-4 bg-gray-100 rounded-full animate-pulse" />
+                      <div className="h-4 bg-gray-100 rounded flex-1 animate-pulse" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+                <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+                  <Info size={20} className="text-emerald-600" />
+                  Methodology
+                </h3>
+                <ul className="space-y-3">
+                  <li className="flex items-start gap-3 text-sm text-gray-600">
+                    <CheckCircle2 size={16} className="text-emerald-500 mt-0.5 flex-shrink-0" />
+                    <span>Emissions calculated using default factors (IEA 2025)</span>
+                  </li>
+                  <li className="flex items-start gap-3 text-sm text-gray-600">
+                    <CheckCircle2 size={16} className="text-emerald-500 mt-0.5 flex-shrink-0" />
+                    <span>Scope 2 calculated using grid factor for {project?.factory_country || 'Unknown'}</span>
+                  </li>
+                  <li className="flex items-start gap-3 text-sm text-gray-600">
+                    <CheckCircle2 size={16} className="text-emerald-500 mt-0.5 flex-shrink-0" />
+                    <span>No supplier-specific data provided</span>
+                  </li>
+                </ul>
+              </div>
+            )}
 
           </div>
 
@@ -806,6 +832,33 @@ export function ProjectDetail() {
                     )}
                   </div>
                 )}
+              </div>
+            ) : projectDataLoading ? (
+              <div className="space-y-5">
+                {/* Overall Score Skeleton */}
+                <div className="flex items-center justify-between p-4 bg-gray-50 rounded-xl border border-gray-100">
+                  <div>
+                    <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Overall Score</p>
+                    <div className="h-10 w-24 bg-gray-200 rounded animate-pulse" />
+                  </div>
+                  <div className="h-8 w-20 bg-gray-200 rounded-full animate-pulse" />
+                </div>
+                
+                {/* Score Breakdown Skeleton */}
+                <div className="space-y-3">
+                  <p className="text-sm font-semibold text-gray-400">Score Breakdown</p>
+                  {[1, 2, 3].map(i => (
+                    <div key={i} className="space-y-1">
+                      <div className="flex justify-between">
+                        <div className="h-4 w-24 bg-gray-100 rounded animate-pulse" />
+                        <div className="h-4 w-10 bg-gray-100 rounded animate-pulse" />
+                      </div>
+                      <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
+                        <div className="h-full w-2/3 bg-gray-200 rounded-full animate-pulse" />
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             ) : (
               <div className="h-[200px] flex items-center justify-center text-gray-400">
