@@ -677,9 +677,10 @@ export function ProjectDetail() {
             </div>
           </div>
 
+          <div className="grid lg:grid-cols-5 gap-6">
           {/* Validation Summary */}
           {validationData && (
-            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+            <div className="lg:col-span-3 bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
               <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
                 <Activity size={20} className="text-emerald-600" />
                 Data Quality
@@ -832,23 +833,26 @@ export function ProjectDetail() {
           )}
 
           {/* Generate Report Buttons */}
-          <div className="bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl p-6 shadow-xl">
-            <h3 className="text-lg font-bold text-white mb-4">Generate New Report</h3>
+          <div className="lg:col-span-2 bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+            <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+              <FileText size={20} className="text-emerald-600" />
+              Generate New Report
+            </h3>
             
             {generateError && (
-              <div className="mb-4 p-3 bg-red-500/20 border border-red-500/30 rounded-xl text-sm text-red-300">
+              <div className="mb-4 p-3 bg-red-50 border border-red-200 rounded-xl text-sm text-red-600">
                 {generateError}
               </div>
             )}
 
             {generateSuccess && (
-              <div className="mb-4 p-3 bg-emerald-500/20 border border-emerald-500/30 rounded-xl text-sm text-emerald-300 flex items-center gap-2">
+              <div className="mb-4 p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-sm text-emerald-600 flex items-center gap-2">
                 <CheckCircle2 size={16} />
                 Report generated successfully!
               </div>
             )}
 
-            <div className="flex gap-4 flex-wrap">
+            <div className="flex flex-col gap-3">
               <button
                 onClick={async () => {
                   setIsGenerating(true);
@@ -865,7 +869,7 @@ export function ProjectDetail() {
                   }
                 }}
                 disabled={isGenerating}
-                className="flex-1 min-w-[200px] px-6 py-4 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 rounded-xl text-sm font-bold text-white transition-colors flex items-center justify-center gap-2 shadow-lg cursor-pointer"
+                className="w-full px-6 py-4 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 rounded-xl text-sm font-bold text-white transition-colors flex items-center justify-center gap-2 shadow-lg cursor-pointer"
               >
                 {isGenerating ? <Loader2 size={18} className="animate-spin" /> : <FileText size={18} />}
                 Generate Annual Report
@@ -886,12 +890,13 @@ export function ProjectDetail() {
                   }
                 }}
                 disabled={isGenerating}
-                className="flex-1 min-w-[200px] px-6 py-4 bg-purple-500 hover:bg-purple-600 disabled:opacity-50 rounded-xl text-sm font-bold text-white transition-colors flex items-center justify-center gap-2 shadow-lg cursor-pointer"
+                className="w-full px-6 py-4 bg-purple-500 hover:bg-purple-600 disabled:opacity-50 rounded-xl text-sm font-bold text-white transition-colors flex items-center justify-center gap-2 shadow-lg cursor-pointer"
               >
                 {isGenerating ? <Loader2 size={18} className="animate-spin" /> : <Calendar size={18} />}
                 Generate Quarterly Reports
               </button>
             </div>
+          </div>
           </div>
 
           {/* Generated Reports Grid */}
