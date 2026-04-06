@@ -33,6 +33,8 @@ export interface ValidationData {
     record_count: number;
     months: string[];
   }>;
+  confidence_avg?: number;
+  consistency_score?: number;
 }
 
 interface CacheData {
