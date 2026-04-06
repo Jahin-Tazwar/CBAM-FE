@@ -436,164 +436,6 @@ export function ProjectDetail() {
               )}
             </div>
 
-            {/* Data Quality Indicator */}
-            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
-              <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-                <Activity size={20} className="text-emerald-600" />
-                Data Quality
-              </h3>
-              {validationData ? (
-                <div className="space-y-5">
-                  {/* Overall Quality Score */}
-                  <div className="flex items-center justify-between p-4 bg-gradient-to-r from-emerald-50 to-green-50 rounded-xl border border-emerald-100">
-                    <div>
-                      <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Overall Score</p>
-                      <p className="text-3xl font-black text-gray-900">
-                        {Math.round(((validationData.completeness || 0) * 0.4 + (validationData.confidence_avg || 0.8) * 0.35 + (validationData.consistency_score || 1) * 0.25) * 100)}%
-                      </p>
-                    </div>
-                    <span className={cn(
-                      "px-4 py-2 rounded-full text-lg font-bold",
-                      validationData.quality === 'high' ? 'bg-emerald-100 text-emerald-700' :
-                      validationData.quality === 'medium' ? 'bg-amber-100 text-amber-700' :
-                      'bg-red-100 text-red-700'
-                    )}>
-                      {validationData.quality.toUpperCase()}
-                    </span>
-                  </div>
-                  
-                  {/* Score Breakdown */}
-                  <div className="space-y-3">
-                    <p className="text-sm font-semibold text-gray-700">Score Breakdown</p>
-                    
-                    {/* Completeness */}
-                    <div className="space-y-1">
-                      <div className="flex justify-between text-sm">
-                        <span className="text-gray-500">Completeness</span>
-                        <span className="font-medium text-gray-900">{((validationData.completeness || 0) * 100).toFixed(0)}%</span>
-                      </div>
-                      <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
-                        <div 
-                          className="h-full bg-emerald-500 rounded-full transition-all duration-500"
-                          style={{ width: `${(validationData.completeness || 0) * 100}%` }}
-                        />
-                      </div>
-                    </div>
-                    
-                    {/* Confidence Avg */}
-                    <div className="space-y-1">
-                      <div className="flex justify-between text-sm">
-                        <span className="text-gray-500">Confidence Avg</span>
-                        <span className="font-medium text-gray-900">{((validationData.confidence_avg || 0.8) * 100).toFixed(0)}%</span>
-                      </div>
-                      <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
-                        <div 
-                          className="h-full bg-blue-500 rounded-full transition-all duration-500"
-                          style={{ width: `${(validationData.confidence_avg || 0.8) * 100}%` }}
-                        />
-                      </div>
-                    </div>
-                    
-                    {/* Consistency */}
-                    <div className="space-y-1">
-                      <div className="flex justify-between text-sm">
-                        <span className="text-gray-500">Consistency</span>
-                        <span className="font-medium text-gray-900">{((validationData.consistency_score || 1) * 100).toFixed(0)}%</span>
-                      </div>
-                      <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
-                        <div 
-                          className="h-full bg-purple-500 rounded-full transition-all duration-500"
-                          style={{ width: `${(validationData.consistency_score || 1) * 100}%` }}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                  
-                  {/* Completeness Warnings */}
-                  {(validationData.completeness_warnings?.length || 0) > 0 && (
-                    <div className="border border-emerald-200 rounded-xl overflow-hidden">
-                      <button 
-                        onClick={() => setShowCompletenessWarnings(!showCompletenessWarnings)}
-                        className="w-full flex items-center justify-between p-3 bg-emerald-50 hover:bg-emerald-100 transition-colors cursor-pointer"
-                      >
-                        <span className="text-sm font-medium text-emerald-800 flex items-center gap-2">
-                          <Activity size={16} />
-                          Completeness ({validationData.completeness_warnings?.length || 0})
-                        </span>
-                        {showCompletenessWarnings ? <ChevronUp size={16} className="text-emerald-600" /> : <ChevronDown size={16} className="text-emerald-600" />}
-                      </button>
-                      {showCompletenessWarnings && (
-                        <div className="max-h-40 overflow-y-auto p-3 bg-white divide-y divide-emerald-50">
-                          {validationData.completeness_warnings?.map((warning, i) => (
-                            <div key={i} className="py-2 flex items-start gap-3 first:pt-0 last:pb-0">
-                              <AlertCircle size={14} className="text-emerald-500 mt-0.5 flex-shrink-0" />
-                              <span className="text-sm text-emerald-800">{warning}</span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  
-                  {/* Confidence Warnings */}
-                  {(validationData.confidence_warnings?.length || 0) > 0 && (
-                    <div className="border border-blue-200 rounded-xl overflow-hidden">
-                      <button 
-                        onClick={() => setShowConfidenceWarnings(!showConfidenceWarnings)}
-                        className="w-full flex items-center justify-between p-3 bg-blue-50 hover:bg-blue-100 transition-colors cursor-pointer"
-                      >
-                        <span className="text-sm font-medium text-blue-800 flex items-center gap-2">
-                          <Activity size={16} />
-                          Confidence ({validationData.confidence_warnings?.length || 0})
-                        </span>
-                        {showConfidenceWarnings ? <ChevronUp size={16} className="text-blue-600" /> : <ChevronDown size={16} className="text-blue-600" />}
-                      </button>
-                      {showConfidenceWarnings && (
-                        <div className="max-h-40 overflow-y-auto p-3 bg-white divide-y divide-blue-50">
-                          {validationData.confidence_warnings?.map((warning, i) => (
-                            <div key={i} className="py-2 flex items-start gap-3 first:pt-0 last:pb-0">
-                              <AlertCircle size={14} className="text-blue-500 mt-0.5 flex-shrink-0" />
-                              <span className="text-sm text-blue-800">{warning}</span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  
-                  {/* Consistency Warnings */}
-                  {(validationData.consistency_warnings?.length || 0) > 0 && (
-                    <div className="border border-purple-200 rounded-xl overflow-hidden">
-                      <button 
-                        onClick={() => setShowConsistencyWarnings(!showConsistencyWarnings)}
-                        className="w-full flex items-center justify-between p-3 bg-purple-50 hover:bg-purple-100 transition-colors cursor-pointer"
-                      >
-                        <span className="text-sm font-medium text-purple-800 flex items-center gap-2">
-                          <Activity size={16} />
-                          Consistency ({validationData.consistency_warnings?.length || 0})
-                        </span>
-                        {showConsistencyWarnings ? <ChevronUp size={16} className="text-purple-600" /> : <ChevronDown size={16} className="text-purple-600" />}
-                      </button>
-                      {showConsistencyWarnings && (
-                        <div className="max-h-40 overflow-y-auto p-3 bg-white divide-y divide-purple-50">
-                          {validationData.consistency_warnings?.map((warning, i) => (
-                            <div key={i} className="py-2 flex items-start gap-3 first:pt-0 last:pb-0">
-                              <AlertCircle size={14} className="text-purple-500 mt-0.5 flex-shrink-0" />
-                              <span className="text-sm text-purple-800">{warning}</span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="h-[200px] flex items-center justify-center text-gray-400">
-                  No validation data available
-                </div>
-              )}
-            </div>
-
             {/* Monthly Emissions Trend Chart */}
             <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
               <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
@@ -659,6 +501,164 @@ export function ProjectDetail() {
               )}
             </div>
 
+          </div>
+
+          {/* Data Quality Panel - Full Width Below */}
+          <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+            <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+              <Activity size={20} className="text-emerald-600" />
+              Data Quality
+            </h3>
+            {validationData ? (
+              <div className="space-y-5">
+                {/* Overall Quality Score */}
+                <div className="flex items-center justify-between p-4 bg-gradient-to-r from-emerald-50 to-green-50 rounded-xl border border-emerald-100">
+                  <div>
+                    <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Overall Score</p>
+                    <p className="text-3xl font-black text-gray-900">
+                      {Math.round(((validationData.completeness || 0) * 0.4 + (validationData.confidence_avg || 0.8) * 0.35 + (validationData.consistency_score || 1) * 0.25) * 100)}%
+                    </p>
+                  </div>
+                  <span className={cn(
+                    "px-4 py-2 rounded-full text-lg font-bold",
+                    validationData.quality === 'high' ? 'bg-emerald-100 text-emerald-700' :
+                    validationData.quality === 'medium' ? 'bg-amber-100 text-amber-700' :
+                    'bg-red-100 text-red-700'
+                  )}>
+                    {validationData.quality.toUpperCase()}
+                  </span>
+                </div>
+                
+                {/* Score Breakdown */}
+                <div className="space-y-3">
+                  <p className="text-sm font-semibold text-gray-700">Score Breakdown</p>
+                  
+                  {/* Completeness */}
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-500">Completeness</span>
+                      <span className="font-medium text-gray-900">{((validationData.completeness || 0) * 100).toFixed(0)}%</span>
+                    </div>
+                    <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
+                      <div 
+                        className="h-full bg-emerald-500 rounded-full transition-all duration-500"
+                        style={{ width: `${(validationData.completeness || 0) * 100}%` }}
+                      />
+                    </div>
+                  </div>
+                  
+                  {/* Confidence Avg */}
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-500">Confidence Avg</span>
+                      <span className="font-medium text-gray-900">{((validationData.confidence_avg || 0.8) * 100).toFixed(0)}%</span>
+                    </div>
+                    <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
+                      <div 
+                        className="h-full bg-blue-500 rounded-full transition-all duration-500"
+                        style={{ width: `${(validationData.confidence_avg || 0.8) * 100}%` }}
+                      />
+                    </div>
+                  </div>
+                  
+                  {/* Consistency */}
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-500">Consistency</span>
+                      <span className="font-medium text-gray-900">{((validationData.consistency_score || 1) * 100).toFixed(0)}%</span>
+                    </div>
+                    <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
+                      <div 
+                        className="h-full bg-purple-500 rounded-full transition-all duration-500"
+                        style={{ width: `${(validationData.consistency_score || 1) * 100}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+                
+                {/* Completeness Warnings */}
+                {(validationData.completeness_warnings?.length || 0) > 0 && (
+                  <div className="border border-emerald-200 rounded-xl overflow-hidden">
+                    <button 
+                      onClick={() => setShowCompletenessWarnings(!showCompletenessWarnings)}
+                      className="w-full flex items-center justify-between p-3 bg-emerald-50 hover:bg-emerald-100 transition-colors cursor-pointer"
+                    >
+                      <span className="text-sm font-medium text-emerald-800 flex items-center gap-2">
+                        <Activity size={16} />
+                        Completeness ({validationData.completeness_warnings?.length || 0})
+                      </span>
+                      {showCompletenessWarnings ? <ChevronUp size={16} className="text-emerald-600" /> : <ChevronDown size={16} className="text-emerald-600" />}
+                    </button>
+                    {showCompletenessWarnings && (
+                      <div className="max-h-40 overflow-y-auto p-3 bg-white divide-y divide-emerald-50">
+                        {validationData.completeness_warnings?.map((warning, i) => (
+                          <div key={i} className="py-2 flex items-start gap-3 first:pt-0 last:pb-0">
+                            <AlertCircle size={14} className="text-emerald-500 mt-0.5 flex-shrink-0" />
+                            <span className="text-sm text-emerald-800">{warning}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+                
+                {/* Confidence Warnings */}
+                {(validationData.confidence_warnings?.length || 0) > 0 && (
+                  <div className="border border-blue-200 rounded-xl overflow-hidden">
+                    <button 
+                      onClick={() => setShowConfidenceWarnings(!showConfidenceWarnings)}
+                      className="w-full flex items-center justify-between p-3 bg-blue-50 hover:bg-blue-100 transition-colors cursor-pointer"
+                    >
+                      <span className="text-sm font-medium text-blue-800 flex items-center gap-2">
+                        <Activity size={16} />
+                        Confidence ({validationData.confidence_warnings?.length || 0})
+                      </span>
+                      {showConfidenceWarnings ? <ChevronUp size={16} className="text-blue-600" /> : <ChevronDown size={16} className="text-blue-600" />}
+                    </button>
+                    {showConfidenceWarnings && (
+                      <div className="max-h-40 overflow-y-auto p-3 bg-white divide-y divide-blue-50">
+                        {validationData.confidence_warnings?.map((warning, i) => (
+                          <div key={i} className="py-2 flex items-start gap-3 first:pt-0 last:pb-0">
+                            <AlertCircle size={14} className="text-blue-500 mt-0.5 flex-shrink-0" />
+                            <span className="text-sm text-blue-800">{warning}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+                
+                {/* Consistency Warnings */}
+                {(validationData.consistency_warnings?.length || 0) > 0 && (
+                  <div className="border border-purple-200 rounded-xl overflow-hidden">
+                    <button 
+                      onClick={() => setShowConsistencyWarnings(!showConsistencyWarnings)}
+                      className="w-full flex items-center justify-between p-3 bg-purple-50 hover:bg-purple-100 transition-colors cursor-pointer"
+                    >
+                      <span className="text-sm font-medium text-purple-800 flex items-center gap-2">
+                        <Activity size={16} />
+                        Consistency ({validationData.consistency_warnings?.length || 0})
+                      </span>
+                      {showConsistencyWarnings ? <ChevronUp size={16} className="text-purple-600" /> : <ChevronDown size={16} className="text-purple-600" />}
+                    </button>
+                    {showConsistencyWarnings && (
+                      <div className="max-h-40 overflow-y-auto p-3 bg-white divide-y divide-purple-50">
+                        {validationData.consistency_warnings?.map((warning, i) => (
+                          <div key={i} className="py-2 flex items-start gap-3 first:pt-0 last:pb-0">
+                            <AlertCircle size={14} className="text-purple-500 mt-0.5 flex-shrink-0" />
+                            <span className="text-sm text-purple-800">{warning}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="h-[200px] flex items-center justify-center text-gray-400">
+                No validation data available
+              </div>
+            )}
           </div>
         </div>
       )}
