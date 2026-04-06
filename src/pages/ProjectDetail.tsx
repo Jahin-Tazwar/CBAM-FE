@@ -93,7 +93,9 @@ export function ProjectDetail() {
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 10;
   const [activeTab, setActiveTab] = useState<'overview' | 'energy' | 'reports' | 'settings'>('overview');
-  const [showWarnings, setShowWarnings] = useState(false);
+  const [showCompletenessWarnings, setShowCompletenessWarnings] = useState(false);
+  const [showConfidenceWarnings, setShowConfidenceWarnings] = useState(false);
+  const [showConsistencyWarnings, setShowConsistencyWarnings] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState<any | null>(null);
   const [selectedFile, setSelectedFile] = useState<any | null>(null);
   const [chartScope, setChartScope] = useState<'scope1' | 'scope2' | 'total'>('total');
@@ -511,16 +513,16 @@ export function ProjectDetail() {
                   {(validationData.completeness_warnings?.length || 0) > 0 && (
                     <div className="border border-emerald-200 rounded-xl overflow-hidden">
                       <button 
-                        onClick={() => setShowWarnings(!showWarnings)}
+                        onClick={() => setShowCompletenessWarnings(!showCompletenessWarnings)}
                         className="w-full flex items-center justify-between p-3 bg-emerald-50 hover:bg-emerald-100 transition-colors cursor-pointer"
                       >
                         <span className="text-sm font-medium text-emerald-800 flex items-center gap-2">
                           <Activity size={16} />
                           Completeness ({validationData.completeness_warnings?.length || 0})
                         </span>
-                        {showWarnings ? <ChevronUp size={16} className="text-emerald-600" /> : <ChevronDown size={16} className="text-emerald-600" />}
+                        {showCompletenessWarnings ? <ChevronUp size={16} className="text-emerald-600" /> : <ChevronDown size={16} className="text-emerald-600" />}
                       </button>
-                      {showWarnings && (
+                      {showCompletenessWarnings && (
                         <div className="max-h-40 overflow-y-auto p-3 bg-white divide-y divide-emerald-50">
                           {validationData.completeness_warnings?.map((warning, i) => (
                             <div key={i} className="py-2 flex items-start gap-3 first:pt-0 last:pb-0">
@@ -537,16 +539,16 @@ export function ProjectDetail() {
                   {(validationData.confidence_warnings?.length || 0) > 0 && (
                     <div className="border border-blue-200 rounded-xl overflow-hidden">
                       <button 
-                        onClick={() => setShowWarnings(!showWarnings)}
+                        onClick={() => setShowConfidenceWarnings(!showConfidenceWarnings)}
                         className="w-full flex items-center justify-between p-3 bg-blue-50 hover:bg-blue-100 transition-colors cursor-pointer"
                       >
                         <span className="text-sm font-medium text-blue-800 flex items-center gap-2">
                           <Activity size={16} />
                           Confidence ({validationData.confidence_warnings?.length || 0})
                         </span>
-                        {showWarnings ? <ChevronUp size={16} className="text-blue-600" /> : <ChevronDown size={16} className="text-blue-600" />}
+                        {showConfidenceWarnings ? <ChevronUp size={16} className="text-blue-600" /> : <ChevronDown size={16} className="text-blue-600" />}
                       </button>
-                      {showWarnings && (
+                      {showConfidenceWarnings && (
                         <div className="max-h-40 overflow-y-auto p-3 bg-white divide-y divide-blue-50">
                           {validationData.confidence_warnings?.map((warning, i) => (
                             <div key={i} className="py-2 flex items-start gap-3 first:pt-0 last:pb-0">
@@ -563,16 +565,16 @@ export function ProjectDetail() {
                   {(validationData.consistency_warnings?.length || 0) > 0 && (
                     <div className="border border-purple-200 rounded-xl overflow-hidden">
                       <button 
-                        onClick={() => setShowWarnings(!showWarnings)}
+                        onClick={() => setShowConsistencyWarnings(!showConsistencyWarnings)}
                         className="w-full flex items-center justify-between p-3 bg-purple-50 hover:bg-purple-100 transition-colors cursor-pointer"
                       >
                         <span className="text-sm font-medium text-purple-800 flex items-center gap-2">
                           <Activity size={16} />
                           Consistency ({validationData.consistency_warnings?.length || 0})
                         </span>
-                        {showWarnings ? <ChevronUp size={16} className="text-purple-600" /> : <ChevronDown size={16} className="text-purple-600" />}
+                        {showConsistencyWarnings ? <ChevronUp size={16} className="text-purple-600" /> : <ChevronDown size={16} className="text-purple-600" />}
                       </button>
-                      {showWarnings && (
+                      {showConsistencyWarnings && (
                         <div className="max-h-40 overflow-y-auto p-3 bg-white divide-y divide-purple-50">
                           {validationData.consistency_warnings?.map((warning, i) => (
                             <div key={i} className="py-2 flex items-start gap-3 first:pt-0 last:pb-0">
@@ -752,16 +754,16 @@ export function ProjectDetail() {
                 {(validationData.completeness_warnings?.length || 0) > 0 && (
                   <div className="border border-emerald-200 rounded-xl overflow-hidden">
                     <button 
-                      onClick={() => setShowWarnings(!showWarnings)}
+                      onClick={() => setShowCompletenessWarnings(!showCompletenessWarnings)}
                       className="w-full flex items-center justify-between p-3 bg-emerald-50 hover:bg-emerald-100 transition-colors cursor-pointer"
                     >
                       <span className="text-sm font-medium text-emerald-800 flex items-center gap-2">
                         <Activity size={16} />
                         Completeness ({validationData.completeness_warnings?.length || 0})
                       </span>
-                      {showWarnings ? <ChevronUp size={16} className="text-emerald-600" /> : <ChevronDown size={16} className="text-emerald-600" />}
+                      {showCompletenessWarnings ? <ChevronUp size={16} className="text-emerald-600" /> : <ChevronDown size={16} className="text-emerald-600" />}
                     </button>
-                    {showWarnings && (
+                    {showCompletenessWarnings && (
                       <div className="max-h-40 overflow-y-auto p-3 bg-white divide-y divide-emerald-50">
                         {validationData.completeness_warnings?.map((warning, i) => (
                           <div key={i} className="py-2 flex items-start gap-3 first:pt-0 last:pb-0">
@@ -778,16 +780,16 @@ export function ProjectDetail() {
                 {(validationData.confidence_warnings?.length || 0) > 0 && (
                   <div className="border border-blue-200 rounded-xl overflow-hidden">
                     <button 
-                      onClick={() => setShowWarnings(!showWarnings)}
+                      onClick={() => setShowConfidenceWarnings(!showConfidenceWarnings)}
                       className="w-full flex items-center justify-between p-3 bg-blue-50 hover:bg-blue-100 transition-colors cursor-pointer"
                     >
                       <span className="text-sm font-medium text-blue-800 flex items-center gap-2">
                         <Activity size={16} />
                         Confidence ({validationData.confidence_warnings?.length || 0})
                       </span>
-                      {showWarnings ? <ChevronUp size={16} className="text-blue-600" /> : <ChevronDown size={16} className="text-blue-600" />}
+                      {showConfidenceWarnings ? <ChevronUp size={16} className="text-blue-600" /> : <ChevronDown size={16} className="text-blue-600" />}
                     </button>
-                    {showWarnings && (
+                    {showConfidenceWarnings && (
                       <div className="max-h-40 overflow-y-auto p-3 bg-white divide-y divide-blue-50">
                         {validationData.confidence_warnings?.map((warning, i) => (
                           <div key={i} className="py-2 flex items-start gap-3 first:pt-0 last:pb-0">
@@ -804,16 +806,16 @@ export function ProjectDetail() {
                 {(validationData.consistency_warnings?.length || 0) > 0 && (
                   <div className="border border-purple-200 rounded-xl overflow-hidden">
                     <button 
-                      onClick={() => setShowWarnings(!showWarnings)}
+                      onClick={() => setShowConsistencyWarnings(!showConsistencyWarnings)}
                       className="w-full flex items-center justify-between p-3 bg-purple-50 hover:bg-purple-100 transition-colors cursor-pointer"
                     >
                       <span className="text-sm font-medium text-purple-800 flex items-center gap-2">
                         <Activity size={16} />
                         Consistency ({validationData.consistency_warnings?.length || 0})
                       </span>
-                      {showWarnings ? <ChevronUp size={16} className="text-purple-600" /> : <ChevronDown size={16} className="text-purple-600" />}
+                      {showConsistencyWarnings ? <ChevronUp size={16} className="text-purple-600" /> : <ChevronDown size={16} className="text-purple-600" />}
                     </button>
-                    {showWarnings && (
+                    {showConsistencyWarnings && (
                       <div className="max-h-40 overflow-y-auto p-3 bg-white divide-y divide-purple-50">
                         {validationData.consistency_warnings?.map((warning, i) => (
                           <div key={i} className="py-2 flex items-start gap-3 first:pt-0 last:pb-0">
