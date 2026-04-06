@@ -35,6 +35,9 @@ export interface ValidationData {
   }>;
   confidence_avg?: number;
   consistency_score?: number;
+  completeness_warnings?: string[];
+  confidence_warnings?: string[];
+  consistency_warnings?: string[];
 }
 
 interface CacheData {
