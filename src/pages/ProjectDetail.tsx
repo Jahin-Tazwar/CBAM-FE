@@ -504,6 +504,22 @@ export function ProjectDetail() {
 
             {/* Energy Breakdown Table */}
             {(() => {
+              if (projectDataLoading) {
+                return (
+                  <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+                    <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+                      <Zap size={20} className="text-emerald-600" />
+                      Energy Breakdown
+                    </h3>
+                    <div className="space-y-3">
+                      {[1, 2, 3, 4, 5].map(i => (
+                        <div key={i} className="h-8 bg-gray-100 rounded animate-pulse" />
+                      ))}
+                    </div>
+                  </div>
+                );
+              }
+              
               if (!emissionsData) return null;
               
               const fuelTypes = ['electricity', 'natural_gas', 'diesel', 'coal', 'lpg', 'steam', 'fuel_oil'];
