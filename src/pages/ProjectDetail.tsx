@@ -390,7 +390,11 @@ export function ProjectDetail() {
                 <BarChart3 size={20} className="text-emerald-600" />
                 Emissions by Source
               </h3>
-              {emissionsData ? (
+              {projectDataLoading ? (
+                <div className="h-[250px] flex items-center justify-center">
+                  <div className="w-[180px] h-[180px] rounded-full bg-gray-100 animate-pulse" />
+                </div>
+              ) : emissionsData ? (
                 (() => {
                   const fuelData = ['electricity', 'natural_gas', 'coal', 'diesel', 'lpg', 'steam', 'fuel_oil']
                     .map(name => ({
@@ -432,7 +436,7 @@ export function ProjectDetail() {
                 })()
               ) : (
                 <div className="h-[250px] flex items-center justify-center text-gray-400">
-                  Loading emissions data...
+                  No emissions data available
                 </div>
               )}
             </div>
