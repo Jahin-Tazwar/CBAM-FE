@@ -1,9 +1,20 @@
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { ShieldCheck, Zap, BarChart3, Globe, ArrowRight, CheckCircle2 } from 'lucide-react';
 import { Navbar } from '../components/Navbar';
+import { useAuth } from '../hooks/useAuth';
 
 export function Landing() {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const handleStartAudit = () => {
+    if (user) {
+      navigate('/dashboard');
+    } else {
+      navigate('/signup');
+    }
+  };
+
   return (
     <div className="min-h-screen bg-white selection:bg-emerald-100 selection:text-emerald-900">
       <Navbar />
@@ -28,13 +39,13 @@ export function Landing() {
                 The world's first AI-powered carbon auditing platform designed specifically for exporters to the EU. Audit bills, calculate emissions, and generate certificates in minutes.
               </p>
               <div className="flex flex-col sm:flex-row gap-4">
-                <Link to="/signup" className="bg-emerald-600 text-white px-8 py-4 rounded-2xl hover:bg-emerald-700 transition-all shadow-xl shadow-emerald-200 font-bold text-lg flex items-center justify-center gap-2 group">
+                <button onClick={handleStartAudit} className="bg-emerald-600 text-white px-8 py-4 rounded-2xl hover:bg-emerald-700 transition-all shadow-xl shadow-emerald-200 font-bold text-lg flex items-center justify-center gap-2 group cursor-pointer">
                   Start Free Audit
                   <ArrowRight className="group-hover:translate-x-1 transition-transform" />
-                </Link>
-                <Link to="/demo" className="bg-white text-gray-700 border border-gray-200 px-8 py-4 rounded-2xl hover:bg-gray-50 transition-all font-bold text-lg flex items-center justify-center">
+                </button>
+                <a href="https://youtube.com" target="_blank" rel="noopener noreferrer" className="bg-white text-gray-700 border border-gray-200 px-8 py-4 rounded-2xl hover:bg-gray-50 transition-all font-bold text-lg flex items-center justify-center cursor-pointer">
                   Watch Demo
-                </Link>
+                </a>
               </div>
               <div className="mt-10 flex items-center gap-6 text-sm text-gray-500 font-medium">
                 <div className="flex items-center gap-2">

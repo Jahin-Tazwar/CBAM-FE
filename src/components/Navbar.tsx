@@ -11,7 +11,7 @@ export function Navbar() {
 
   const handleSignOut = async () => {
     await signOut();
-    navigate('/');
+    navigate('/login');
   };
 
   return (
@@ -84,6 +84,8 @@ export function Navbar() {
               {user ? (
                 <>
                   <Link to="/dashboard" className="block text-gray-700 font-medium py-2">Dashboard</Link>
+                  <Link to="/dashboard/new" className="block text-gray-700 font-medium py-2">New Project</Link>
+                  <Link to="/dashboard/history" className="block text-gray-700 font-medium py-2">Audit History</Link>
                   <Link to="/dashboard/settings" className="block text-gray-700 font-medium py-2">Settings</Link>
                   <button onClick={handleSignOut} className="block w-full text-left text-red-600 font-medium py-2">Sign Out</button>
                 </>

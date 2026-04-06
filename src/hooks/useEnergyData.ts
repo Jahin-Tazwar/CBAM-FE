@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 import { useAuth } from './useAuth';
-import { EnergyDataRecord, FileSummary } from '../lib/api';
-import { toggleEnergyRecord, toggleFileRecords, listProjectFiles } from '../lib/api';
+import { EnergyDataRecord, FileSummary, UploadBillsResponse } from '../lib/api';
+import { toggleEnergyRecord, toggleFileRecords, listProjectFiles, uploadBills as apiUploadBills } from '../lib/api';
 
 const API_BASE_URL = import.meta.env.VITE_API_URL;
 
@@ -14,6 +14,7 @@ export function useEnergyData(projectId?: string) {
   const [energyRecords, setEnergyRecords] = useState<EnergyDataRecord[]>(cachedData?.records || []);
   const [loading, setLoading] = useState(!cachedData);
   const [isProcessing, setIsProcessing] = useState(false);
+  const [toggleLoading, setToggleLoading] = useState(false);
   const [result, setResult] = useState<{ status: string; message?: string; energy_data_id?: string; duplicates_found?: any[]; warnings?: string[] } | null>(null);
   const [uploadedFiles, setUploadedFiles] = useState<FileSummary[]>(cachedData?.files || []);
 
@@ -124,29 +125,103 @@ export function useEnergyData(projectId?: string) {
 
       const data = await response.json();
       
-      setResult({ 
-        status: 'success', 
-        message: `Saved ${data.records_saved || 1} records`,
-        energy_data_id: data.records?.[0]?.energy_data_id || data.energy_data_id,
-        duplicates_found: data.duplicates_found || null,
-        warnings: data.warnings || null
+      setResult({
+        status: 'success',
+        message: data.message,
+        energy_data_id: data.records?.[0]?.energy_data_id,
+        duplicates_found: data.errors,
+        warnings: data.warnings
       });
 
-      dataCache.delete(projectId);
       await fetchEnergyData(true);
       
-      setIsProcessing(false);
       return data;
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'An unexpected error occurred';
-      console.error('Upload bill error:', err);
+      const errorMessage = err instanceof Error ? err.message : 'Failed to process bill';
       setResult({ status: 'error', message: errorMessage });
-      setIsProcessing(false);
       throw err;
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const uploadBills = async (files: File[]): Promise<UploadBillsResponse> => {
+    if (!user || !session || !projectId) throw new Error('User or project not authenticated');
+    if (files.length === 0) throw new Error('No files to upload');
+
+    setIsProcessing(true);
+    setResult({ status: 'uploading' });
+
+    try {
+      const { data: { session: currentSession }, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !currentSession) {
+        throw new Error('Your session has expired. Please log out and log back in.');
+      }
+
+      // Upload all files to storage first
+      const filePaths: string[] = [];
+      for (const file of files) {
+        const timestamp = Date.now();
+        const uniqueFileName = `${timestamp}_${file.name}`;
+        const filePath = `raw/${user.id}/${uniqueFileName}`;
+        
+        const { error: uploadError } = await supabase.storage
+          .from('cbam_uploads')
+          .upload(filePath, file, { upsert: false });
+
+        if (uploadError) throw uploadError;
+        filePaths.push(filePath);
+      }
+
+      setResult({ status: 'processing' });
+
+      // Call batch endpoint
+      const baseUrl = API_BASE_URL.replace(/\/$/, '');
+      const targetUrl = `${baseUrl}/upload-bills`;
+      
+      const response = await fetch(targetUrl, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${currentSession.access_token}`,
+        },
+        body: JSON.stringify({ 
+          file_paths: filePaths,
+          project_id: projectId
+        })
+      });
+
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({ detail: 'Failed to process bills' }));
+        throw new Error(errorData.detail || 'Failed to process bills');
+      }
+
+      const data = await response.json();
+      
+      setResult({
+        status: data.status,
+        message: data.message,
+        energy_data_id: data.results?.[0]?.records?.[0]?.energy_data_id,
+        duplicates_found: [],
+        warnings: data.results?.filter((r: any) => r.warnings).flatMap((r: any) => r.warnings)
+      });
+
+      // Clear cache and fetch fresh data
+      dataCache.delete(projectId!);
+      await fetchEnergyData(false);
+      
+      return data;
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Failed to process bills';
+      setResult({ status: 'error', message: errorMessage });
+      throw err;
+    } finally {
+      setIsProcessing(false);
     }
   };
 
   const toggleRecord = async (recordId: string) => {
+    setToggleLoading(true);
     const prevRecords = [...energyRecords];
     const newRecords = prevRecords.map(r => 
       r.id === recordId ? { ...r, is_active: !r.is_active } : r
@@ -168,11 +243,14 @@ export function useEnergyData(projectId?: string) {
       }
       console.error('Error toggling record:', error);
       throw error;
+    } finally {
+      setToggleLoading(false);
     }
   };
 
   const toggleFileRecordsAction = async (sourceFile: string) => {
     if (!projectId) return;
+    setToggleLoading(true);
     const prevRecords = [...energyRecords];
     const prevFiles = [...uploadedFiles];
     
@@ -205,6 +283,8 @@ export function useEnergyData(projectId?: string) {
       }
       console.error('Error toggling file records:', error);
       throw error;
+    } finally {
+      setToggleLoading(false);
     }
   };
 
@@ -213,7 +293,9 @@ export function useEnergyData(projectId?: string) {
     loading, 
     fetchEnergyData, 
     uploadBill,
+    uploadBills,
     isProcessing, 
+    toggleLoading,
     result,
     setResult,
     uploadedFiles,

@@ -27,24 +27,57 @@ import {
   Search,
   ArrowUpDown,
   ArrowUp,
-  ArrowDown
+  ArrowDown,
+  Settings,
+  Layout,
+  Activity,
+  Flame,
+  Gauge,
+  Target,
+  BarChart3,
+  ExternalLink
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useDropzone } from 'react-dropzone';
 import { useProjects } from '../hooks/useProjects';
 import { useEnergyData } from '../hooks/useEnergyData';
 import { useCBAMReports } from '../hooks/useCBAMReports';
+import { useProjectData } from '../hooks/useProjectData';
 import { format } from 'date-fns';
 import { cn } from '../lib/utils';
 import { CBAMReportRecord } from '../lib/api';
+import { PieChart, Pie, Cell, LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
+import { ProjectSettings } from './ProjectSettings';
+
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
 export function ProjectDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { projects, loading: projectsLoading } = useProjects();
-  const { energyRecords, loading: energyLoading, uploadBill, isProcessing: uploadProcessing, result, setResult, uploadedFiles, toggleRecord, toggleFileRecords: toggleFileRecordsAction } = useEnergyData(id);
-  const { reports, loading: reportsLoading, validation, validate, generateReport, downloadExcel, generateQuarterlyReports } = useCBAMReports(id || '');
+  const { energyRecords, loading: energyLoading, uploadBill, uploadBills, isProcessing: uploadProcessing, toggleLoading, result, setResult, uploadedFiles, toggleRecord, toggleFileRecords: toggleFileRecordsAction } = useEnergyData(id);
+  const { reports, loading: reportsLoading, validation: validationFromHook, validate, generateReport, downloadExcel, generateQuarterlyReports } = useCBAMReports(id || '');
+  
+  // Shared project data hook (emissions + validation with caching)
+  const { emissionsData, validationData, monthlyEmissions, loading: projectDataLoading, lastUpdated, refresh: refreshProjectData, invalidateCache } = useProjectData(id);
+  
   const [queue, setQueue] = useState<FileQueueItem[]>([]);
+  
+  // Invalidate cache when new data is uploaded
+  useEffect(() => {
+    if (result?.status === 'success' || result?.status === 'partial_success' || (result?.energy_data_id && !result?.duplicates_found)) {
+      invalidateCache();
+    }
+  }, [result, invalidateCache]);
+  
+  // Force refresh emissions after all uploads complete
+  useEffect(() => {
+    const allDone = queue.length > 0 && queue.every(item => item.status === 'complete' || item.status === 'error');
+    if (allDone) {
+      refreshProjectData();
+    }
+  }, [queue, refreshProjectData]);
+  
   const [isGenerating, setIsGenerating] = useState(false);
   const [generateError, setGenerateError] = useState<string | null>(null);
   const [generateSuccess, setGenerateSuccess] = useState(false);
@@ -59,16 +92,31 @@ export function ProjectDetail() {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 10;
+  const [activeTab, setActiveTab] = useState<'overview' | 'energy' | 'reports' | 'settings'>('overview');
+  const [showWarnings, setShowWarnings] = useState(false);
+  const [selectedRecord, setSelectedRecord] = useState<any | null>(null);
+  const [selectedFile, setSelectedFile] = useState<any | null>(null);
+  const [chartScope, setChartScope] = useState<'scope1' | 'scope2' | 'total'>('total');
 
-  useEffect(() => {
-    if (showReports && id) {
-      validate();
-    }
-  }, [showReports, id]);
+  const energyTypeColors: Record<string, string> = {
+    electricity: 'bg-yellow-100 text-yellow-700',
+    natural_gas: 'bg-orange-100 text-orange-700',
+    diesel: 'bg-red-100 text-red-700',
+    coal: 'bg-gray-100 text-gray-700',
+    lpg: 'bg-purple-100 text-purple-700',
+    steam: 'bg-blue-100 text-blue-700',
+    fuel_oil: 'bg-amber-100 text-amber-700'
+  };
 
   const project = projects.find(p => p.id === id);
 
-  const onDrop = useCallback((acceptedFiles: File[], fileRejections: any[]) => {
+  useEffect(() => {
+    if (activeTab === 'reports' && id) {
+      validate();
+    }
+  }, [activeTab, id]);
+
+  const onDrop = useCallback(async (acceptedFiles: File[], fileRejections: any[]) => {
     if (!id) return;
 
     const newItems = acceptedFiles.map(file => ({
@@ -86,28 +134,44 @@ export function ProjectDetail() {
     
     setQueue(prev => [...newItems, ...rejectionItems, ...prev]);
 
-    newItems.forEach(async (item) => {
-      try {
-        setQueue(current => current.map(q => 
-          q.file === item.file ? { ...q, status: 'processing', progress: 30 } : q
-        ));
+    // Use batch upload for parallel processing
+    try {
+      // Mark all as processing
+      setQueue(current => current.map(q => 
+        acceptedFiles.includes(q.file) ? { ...q, status: 'processing', progress: 30 } : q
+      ));
+      
+      // Upload all files in batch (parallel processing on backend)
+      const batchResult = await uploadBills(acceptedFiles);
+      
+      // Update queue with results
+      setQueue(current => current.map(q => {
+        if (!acceptedFiles.includes(q.file)) return q;
         
-        await uploadBill(item.file);
+        const result = batchResult.results?.find((r: any) => r.file_path?.includes(q.file.name));
         
-        setQueue(current => current.map(q => 
-          q.file === item.file ? { ...q, status: 'complete', progress: 100 } : q
-        ));
-      } catch (err) {
-        setQueue(current => current.map(q => 
-          q.file === item.file ? { 
+        if (result?.status === 'success') {
+          return { ...q, status: 'complete', progress: 100 };
+        } else {
+          return { 
             ...q, 
             status: 'error', 
-            error: err instanceof Error ? err.message : 'Failed'
-          } : q
-        ));
-      }
-    });
-  }, [id, uploadBill]);
+            progress: 0,
+            error: result?.error || 'Upload failed'
+          };
+        }
+      }));
+    } catch (err) {
+      // Mark all as error if batch upload fails
+      setQueue(current => current.map(q => 
+        acceptedFiles.includes(q.file) ? { 
+          ...q, 
+          status: 'error', 
+          error: err instanceof Error ? err.message : 'Batch upload failed'
+        } : q
+      ));
+    }
+  }, [id, uploadBills]);
 
   const { getRootProps, getInputProps, isDragActive } = useDropzone({ 
     onDrop,
@@ -134,7 +198,7 @@ export function ProjectDetail() {
     return (
       <div className="text-center py-20">
         <h2 className="text-2xl font-bold text-gray-900">Project not found</h2>
-        <button onClick={() => navigate('/')} className="mt-4 text-emerald-600 hover:underline">Return to Dashboard</button>
+        <button onClick={() => navigate('/dashboard')} className="mt-4 text-emerald-600 hover:underline cursor-pointer">Return to Dashboard</button>
       </div>
     );
   }
@@ -142,274 +206,538 @@ export function ProjectDetail() {
   return (
     <div className="max-w-7xl mx-auto space-y-10 pb-20">
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div className="flex items-center gap-6">
+      <div className="flex flex-col md:flex-row md:items-start justify-between gap-4">
+        <div className="flex items-start gap-4">
           <button 
-            onClick={() => navigate('/')}
-            className="p-3 hover:bg-gray-100 rounded-2xl transition-colors text-gray-400 hover:text-gray-900"
+            onClick={() => navigate('/dashboard')}
+              className="p-3 hover:bg-gray-100 rounded-2xl transition-colors text-gray-400 hover:text-gray-900 cursor-pointer"
           >
             <ArrowLeft size={24} />
           </button>
-          <div>
-            <div className="flex items-center gap-3 mb-1">
-              <h1 className="text-4xl font-black text-gray-900 tracking-tight">{project.factory_name}</h1>
-              <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 text-[10px] font-bold uppercase tracking-widest">
-                {project.reporting_year}
+          <div className="flex-1">
+            <div className="flex flex-wrap items-center gap-3 mb-2">
+              <h1 className="text-3xl md:text-4xl font-black text-gray-900 tracking-tight">{project?.factory_name}</h1>
+              <span className="px-3 py-1 rounded-full bg-emerald-100 text-emerald-700 text-xs font-bold uppercase tracking-widest">
+                {project?.reporting_year}
               </span>
             </div>
-            <p className="text-gray-500 font-medium flex items-center gap-2">
-              <MapPin size={16} /> {project.factory_address}, {project.factory_country}
-            </p>
+            <div className="flex flex-wrap items-center gap-2 text-gray-500 mb-3">
+              <MapPin size={14} />
+              <span className="text-sm">{project?.factory_address}, {project?.factory_country}</span>
+            </div>
+            {/* Product Details - With Labels and Color */}
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+              <div className="flex items-center gap-2">
+                <span className="text-gray-400 font-medium">Product:</span>
+                <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded font-semibold">{project?.product_name}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-gray-400 font-medium">CN Code:</span>
+                <span className="px-2 py-0.5 bg-blue-50 text-blue-700 rounded font-semibold">{project?.cn_code}</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-gray-400 font-medium">Production:</span>
+                <span className="px-2 py-0.5 bg-amber-50 text-amber-700 rounded font-semibold">{project?.production_volume?.toLocaleString()}t</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-gray-400 font-medium">Importer:</span>
+                <span className="px-2 py-0.5 bg-purple-50 text-purple-700 rounded font-semibold">{project?.importer_name || 'N/A'}</span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Project Info Cards */}
-      <div className="grid md:grid-cols-4 gap-6">
-        <div className="bg-white p-6 rounded-[2rem] border border-gray-100 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 bg-emerald-50 rounded-2xl flex items-center justify-center text-emerald-600">
-            <Package size={24} />
-          </div>
-          <div>
-            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Product</p>
-            <p className="text-lg font-black text-gray-900">{project.product_name}</p>
-          </div>
-        </div>
-        <div className="bg-white p-6 rounded-[2rem] border border-gray-100 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 bg-blue-50 rounded-2xl flex items-center justify-center text-blue-600">
-            <Zap size={24} />
-          </div>
-          <div>
-            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">CN Code</p>
-            <p className="text-lg font-black text-gray-900">{project.cn_code}</p>
-          </div>
-        </div>
-        <div className="bg-white p-6 rounded-[2rem] border border-gray-100 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 bg-amber-50 rounded-2xl flex items-center justify-center text-amber-600">
-            <TrendingUp size={24} />
-          </div>
-          <div>
-            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Production</p>
-            <p className="text-lg font-black text-gray-900">{project.production_volume} <span className="text-xs font-bold text-gray-400">tonnes</span></p>
-          </div>
-        </div>
-        <div className="bg-white p-6 rounded-[2rem] border border-gray-100 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 bg-purple-50 rounded-2xl flex items-center justify-center text-purple-600">
-            <Building2 size={24} />
-          </div>
-          <div>
-            <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">Importer</p>
-            <p className="text-lg font-black text-gray-900">{project.importer_name || 'N/A'}</p>
-          </div>
-        </div>
-      </div>
-
-      {/* CBAM Reports Section */}
-      <section className="bg-gradient-to-br from-gray-900 to-gray-800 rounded-[2.5rem] p-8 text-white shadow-xl">
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 bg-emerald-500 rounded-2xl flex items-center justify-center">
-              <FileText size={24} />
-            </div>
-            <div>
-              <h2 className="text-xl font-bold">CBAM Reports</h2>
-              <p className="text-sm text-gray-400">Generate EU-compliant CBAM reports</p>
-            </div>
-          </div>
+      {/* Tab Navigation */}
+      <div className="flex items-center gap-1 bg-gray-100 rounded-2xl p-1.5 max-w-2xl">
+        {([
+          { key: 'overview', label: 'Overview', icon: Layout },
+          { key: 'energy', label: 'Energy Data', icon: Zap },
+          { key: 'reports', label: 'Reports', icon: FileText },
+          { key: 'settings', label: 'Settings', icon: Settings },
+        ] as const).map(tab => (
           <button
-            onClick={() => setShowReports(!showReports)}
-            className="px-4 py-2 bg-white/10 hover:bg-white/20 rounded-xl text-sm font-medium transition-colors"
+            key={tab.key}
+            onClick={() => setActiveTab(tab.key)}
+            className={cn(
+              "flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all flex-1 justify-center cursor-pointer",
+              activeTab === tab.key
+                ? "bg-white text-gray-900 shadow-sm"
+                : "text-gray-500 hover:text-gray-700"
+            )}
           >
-            {showReports ? 'Hide Reports' : 'Show Reports'}
+            <tab.icon size={16} />
+            <span className="hidden sm:inline">{tab.label}</span>
           </button>
-        </div>
+        ))}
+      </div>
 
-          <AnimatePresence mode="wait">
-          {showReports && (
-            <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
-              className="space-y-6"
+      {/* CBAM Summary Dashboard - Only show on overview tab */}
+      {activeTab === 'overview' && (
+        <div className="space-y-8">
+          {/* Year Warning + Refresh Button */}
+          <div className="flex items-center justify-between gap-4">
+            <div className="bg-amber-50 border border-amber-200 rounded-xl px-4 py-3 flex items-center gap-3 flex-1">
+              <AlertTriangle size={18} className="text-amber-600 shrink-0" />
+              <p className="text-sm text-amber-800">
+                Showing data for <span className="font-bold">{project?.reporting_year}</span> only. Data from other years will not be included.
+              </p>
+            </div>
+            <button
+              onClick={() => refreshProjectData()}
+              disabled={projectDataLoading}
+              className="p-3 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors disabled:opacity-50 cursor-pointer"
+              title={lastUpdated ? `Last updated: ${lastUpdated.toLocaleTimeString()}` : 'Refresh data'}
             >
-              {/* Data Year Status */}
-              {validation && (
-                <div className="bg-white/5 rounded-2xl p-4 border border-amber-500/30">
-                  <div className="flex items-center gap-2 mb-3">
-                    <AlertTriangle size={16} className="text-amber-400" />
-                    <span className="text-sm font-medium text-amber-400">Data Year Status</span>
+              <RefreshCw size={18} className={cn("text-gray-600", projectDataLoading && "animate-spin")} />
+            </button>
+          </div>
+
+          {/* KPI Cards Row */}
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
+            {/* Total Emissions - Main Highlight */}
+            <div className="bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl p-6 text-white shadow-xl">
+              <div className="flex items-center gap-2 mb-2">
+                <Flame size={20} className="text-emerald-400" />
+                <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">Total Emissions</span>
+              </div>
+              {projectDataLoading ? (
+                <div className="h-10 bg-gray-700 rounded animate-pulse" />
+              ) : emissionsData ? (
+                <p className="text-3xl font-black">{emissionsData.total_tco2e.toLocaleString()}</p>
+              ) : (
+                <p className="text-3xl font-black">-</p>
+              )}
+              <p className="text-xs text-gray-400 mt-1">tCO₂e</p>
+            </div>
+
+            {/* Scope 1 Emissions */}
+            <div className="bg-white rounded-2xl p-6 border border-gray-200 shadow-sm">
+              <div className="flex items-center gap-2 mb-2">
+                <Flame size={18} className="text-orange-500" />
+                <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">Scope 1</span>
+              </div>
+              {projectDataLoading ? (
+                <div className="h-10 bg-gray-100 rounded animate-pulse" />
+              ) : emissionsData ? (
+                <p className="text-2xl font-black text-gray-900">{emissionsData.scope1_tco2e.toLocaleString()}</p>
+              ) : (
+                <p className="text-2xl font-black text-gray-900">-</p>
+              )}
+              <p className="text-xs text-gray-400 mt-1">Direct (fuel)</p>
+            </div>
+
+            {/* Scope 2 Emissions */}
+            <div className="bg-white rounded-2xl p-6 border border-gray-200 shadow-sm">
+              <div className="flex items-center gap-2 mb-2">
+                <Zap size={18} className="text-blue-500" />
+                <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">Scope 2</span>
+              </div>
+              {projectDataLoading ? (
+                <div className="h-10 bg-gray-100 rounded animate-pulse" />
+              ) : emissionsData ? (
+                <p className="text-2xl font-black text-gray-900">{emissionsData.scope2_tco2e.toLocaleString()}</p>
+              ) : (
+                <p className="text-2xl font-black text-gray-900">-</p>
+              )}
+              <p className="text-xs text-gray-400 mt-1">Electricity</p>
+            </div>
+
+            {/* Emissions per Tonne */}
+            <div className="bg-white rounded-2xl p-6 border border-gray-200 shadow-sm">
+              <div className="flex items-center gap-2 mb-2">
+                <Target size={18} className="text-purple-500" />
+                <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">Per Tonne</span>
+              </div>
+              {projectDataLoading ? (
+                <div className="h-10 bg-gray-100 rounded animate-pulse" />
+              ) : emissionsData && project?.production_volume ? (
+                <p className="text-2xl font-black text-gray-900">{(emissionsData.total_tco2e / project.production_volume).toFixed(2)}</p>
+              ) : (
+                <p className="text-2xl font-black text-gray-900">-</p>
+              )}
+              <p className="text-xs text-gray-400 mt-1">tCO₂e/tonne</p>
+            </div>
+
+            {/* Data Completeness */}
+            <div className="bg-white rounded-2xl p-6 border border-gray-200 shadow-sm">
+              <div className="flex items-center gap-2 mb-2">
+                <Gauge size={18} className="text-emerald-500" />
+                <span className="text-xs font-bold text-gray-400 uppercase tracking-widest">Completeness</span>
+              </div>
+              {validationData ? (
+                <>
+                  <p className="text-2xl font-black text-gray-900">{(validationData.completeness * 100).toFixed(0)}%</p>
+                  <p className="text-xs text-gray-400 mt-1">{12 - validationData.missing_months.length}/12 months</p>
+                </>
+              ) : (
+                <>
+                  <p className="text-2xl font-black text-gray-900">-</p>
+                  <p className="text-xs text-gray-400 mt-1">No data</p>
+                </>
+              )}
+            </div>
+          </div>
+
+          {/* Charts Row */}
+          <div className="grid lg:grid-cols-2 gap-6">
+            {/* Emissions by Source - Pie Chart */}
+            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+              <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+                <BarChart3 size={20} className="text-emerald-600" />
+                Emissions by Source
+              </h3>
+              {emissionsData ? (
+                (() => {
+                  const fuelData = ['electricity', 'natural_gas', 'coal', 'diesel', 'lpg', 'steam', 'fuel_oil']
+                    .map(name => ({
+                      name: name.replace(/_/g, ' '),
+                      value: Number(emissionsData.by_fuel_type?.[name] ?? 0)
+                    }))
+                    .filter(item => item.value > 0);
+                  
+                  if (fuelData.length === 0) {
+                    return (
+                      <div className="h-[250px] flex items-center justify-center text-gray-400">
+                        No emissions data available
+                      </div>
+                    );
+                  }
+                  
+                  return (
+                    <ResponsiveContainer width="100%" height={250}>
+                      <PieChart>
+                        <Pie
+                          data={fuelData}
+                          cx="50%"
+                          cy="50%"
+                          innerRadius={60}
+                          outerRadius={90}
+                          paddingAngle={2}
+                          dataKey="value"
+                          label={({ name, percent }) => `${name} ${(percent * 100).toFixed(0)}%`}
+                        >
+                          {fuelData.map((_, index) => (
+                            <Cell key={`cell-${index}`} fill={['#10B981', '#3B82F6', '#6B7280', '#EF4444', '#8B5CF6', '#EC4899', '#F59E0B'][index % 7]} />
+                          ))}
+                        </Pie>
+                        <Tooltip formatter={(value: number) => `${value.toLocaleString()} tCO₂e`} />
+                        <Legend />
+                      </PieChart>
+                    </ResponsiveContainer>
+                  );
+                })()
+              ) : (
+                <div className="h-[250px] flex items-center justify-center text-gray-400">
+                  Loading emissions data...
+                </div>
+              )}
+            </div>
+
+            {/* Data Quality Indicator */}
+            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+              <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+                <Activity size={20} className="text-emerald-600" />
+                Data Quality
+              </h3>
+              {validationData ? (
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
+                    <span className="font-medium text-gray-700">Quality Rating</span>
+                    <span className={cn(
+                      "px-3 py-1 rounded-full text-sm font-bold",
+                      validationData.quality === 'high' ? 'bg-emerald-100 text-emerald-700' :
+                      validationData.quality === 'medium' ? 'bg-amber-100 text-amber-700' :
+                      'bg-red-100 text-red-700'
+                    )}>
+                      {validationData.quality.toUpperCase()}
+                    </span>
                   </div>
-                  <div className="text-xs text-gray-300 space-y-2">
-                    <p>Project reporting year: <span className="font-bold text-white">{validation.reporting_year}</span></p>
-                    {validation.data_summary && (
-                      <p>Total records in DB: <span className="font-bold text-white">{validation.data_summary.total_records}</span></p>
-                    )}
-                    {validation.data_summary?.years_found && validation.data_summary.years_found.length > 0 && (
-                      <p>Data found for years: <span className="font-bold text-white">{validation.data_summary.years_found.join(', ')}</span></p>
-                    )}
-                    {validation.other_years_found && validation.other_years_found.length > 0 && (
-                      <div className="mt-2 p-2 bg-amber-500/10 rounded-lg">
-                        <p className="text-amber-400 font-medium mb-1">⚠️ Data from other years:</p>
-                        {validation.other_years_found.map((item) => (
-                          <p key={item.year} className="text-amber-300">
-                            {item.year}: {item.record_count} records ({item.months.join(', ')})
-                          </p>
+                  <div className="space-y-2">
+                    <div className="flex justify-between text-sm">
+                      <span className="text-gray-500">Missing Months</span>
+                      <span className="font-medium text-gray-900">{validationData.missing_months.length}</span>
+                    </div>
+                    {validationData.missing_months.length > 0 && (
+                      <div className="flex flex-wrap gap-1 mb-2">
+                        {validationData.missing_months.map(m => (
+                          <span key={m} className="text-xs px-2 py-1 bg-red-50 text-red-600 rounded">{m}</span>
                         ))}
-                        <p className="mt-2 text-amber-200">
-                          These records will NOT be included in the report for {validation.reporting_year}.
-                        </p>
+                      </div>
+                    )}
+                    {validationData.warnings.length > 0 && (
+                      <div className="border border-amber-200 rounded-xl overflow-hidden">
+                        <button 
+                          onClick={() => setShowWarnings(!showWarnings)}
+                          className="w-full flex items-center justify-between p-3 bg-amber-50 hover:bg-amber-100 transition-colors cursor-pointer"
+                        >
+                          <span className="text-sm font-medium text-amber-800">
+                            ⚠️ Warnings ({validationData.warnings.length})
+                          </span>
+                          {showWarnings ? <ChevronUp size={16} className="text-amber-600" /> : <ChevronDown size={16} className="text-amber-600" />}
+                        </button>
+                        {showWarnings && (
+                          <div className="max-h-40 overflow-y-auto p-3 bg-white">
+                            <ul className="space-y-1">
+                              {validationData.warnings.map((warning, i) => (
+                                <li key={i} className="text-xs text-amber-700 flex items-start gap-2">
+                                  <span>•</span>
+                                  <span>{warning}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
                 </div>
+              ) : (
+                <div className="h-[200px] flex items-center justify-center text-gray-400">
+                  No validation data available
+                </div>
               )}
+            </div>
 
-              {/* Data Quality */}
-              <div className="grid md:grid-cols-2 gap-4">
-                <div className="bg-white/5 rounded-2xl p-4">
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2">
-                      {validation?.quality === 'high' ? (
-                        <CheckCircle2 size={16} className="text-emerald-400" />
-                      ) : validation?.quality === 'medium' ? (
-                        <AlertTriangle size={16} className="text-amber-400" />
-                      ) : validation?.quality === 'low' ? (
-                        <XCircle size={16} className="text-red-400" />
-                      ) : (
-                        <AlertCircle size={16} className="text-gray-400" />
-                      )}
-                      <span className="text-sm font-medium">Data Quality</span>
-                    </div>
-                    {validation && (
-                      <span className={cn(
-                        "px-2 py-0.5 rounded-full text-xs font-bold",
-                        validation.quality === 'high' ? 'bg-emerald-500/20 text-emerald-400' :
-                        validation.quality === 'medium' ? 'bg-amber-500/20 text-amber-400' :
-                        'bg-red-500/20 text-red-400'
-                      )}>
-                        {validation.quality.toUpperCase()}
-                      </span>
+            {/* Monthly Emissions Trend Chart */}
+            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+              <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+                <TrendingUp size={20} className="text-emerald-600" />
+                Monthly Emissions Trend
+              </h3>
+              
+              {/* Toggle Buttons */}
+              <div className="flex gap-2 mb-4">
+                {(['scope1', 'scope2', 'total'] as const).map(scope => (
+                  <button
+                    key={scope}
+                    onClick={() => setChartScope(scope)}
+                    className={cn(
+                      "px-4 py-2 rounded-lg text-sm font-medium transition-all cursor-pointer",
+                      chartScope === scope
+                        ? scope === 'scope1' ? "bg-orange-100 text-orange-700"
+                          : scope === 'scope2' ? "bg-blue-100 text-blue-700"
+                          : "bg-emerald-100 text-emerald-700"
+                        : "bg-gray-100 text-gray-500 hover:bg-gray-200"
+                    )}
+                  >
+                    {scope === 'scope1' ? 'Scope 1' : scope === 'scope2' ? 'Scope 2' : 'Total'}
+                  </button>
+                ))}
+              </div>
+              
+              {monthlyEmissions.length > 0 ? (
+                <ResponsiveContainer width="100%" height={250}>
+                  <LineChart data={monthlyEmissions}>
+                    <CartesianGrid strokeDasharray="3 3" stroke="#f0f0f0" />
+                    <XAxis 
+                      dataKey="month" 
+                      tick={{ fontSize: 11, fill: '#6b7280' }}
+                      tickFormatter={(value) => {
+                        const parts = value.split('-');
+                        return parts.length >= 2 ? parts[1] : value;
+                      }}
+                    />
+                    <YAxis 
+                      tick={{ fontSize: 11, fill: '#6b7280' }}
+                      tickFormatter={(value) => `${(value / 1000).toFixed(1)}k`}
+                    />
+                    <Tooltip 
+                      formatter={(value: number) => [`${value.toLocaleString()} tCO₂e`, chartScope === 'scope1' ? 'Scope 1' : chartScope === 'scope2' ? 'Scope 2' : 'Total']}
+                      labelStyle={{ color: '#374151', fontWeight: 600 }}
+                      contentStyle={{ borderRadius: '8px', border: '1px solid #e5e7eb' }}
+                    />
+                    <Line 
+                      type="monotone" 
+                      dataKey={chartScope} 
+                      stroke={chartScope === 'scope1' ? '#f97316' : chartScope === 'scope2' ? '#3b82f6' : '#10b981'}
+                      strokeWidth={2}
+                      dot={{ fill: chartScope === 'scope1' ? '#f97316' : chartScope === 'scope2' ? '#3b82f6' : '#10b981', strokeWidth: 2, r: 4 }}
+                      activeDot={{ r: 6 }}
+                    />
+                  </LineChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="h-[250px] flex items-center justify-center text-gray-400">
+                  No monthly emissions data available
+                </div>
+              )}
+            </div>
+
+          </div>
+        </div>
+      )}
+
+      {/* CBAM Reports Section - Redesigned */}
+      {activeTab === 'reports' && (
+        <div className="space-y-6">
+          {/* Header */}
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl flex items-center justify-center">
+              <FileText size={24} className="text-white" />
+            </div>
+            <div>
+              <h2 className="text-xl font-bold text-gray-900">CBAM Reports</h2>
+              <p className="text-sm text-gray-500">Generate and manage EU-compliant CBAM reports</p>
+            </div>
+          </div>
+
+          {/* Validation Summary */}
+          {validationData && (
+            <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+              <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+                <Activity size={20} className="text-emerald-600" />
+                Data Quality
+              </h3>
+              <div className="space-y-4">
+                <div className="flex items-center justify-between p-4 bg-gray-50 rounded-xl">
+                  <span className="font-medium text-gray-700">Quality Rating</span>
+                  <span className={cn(
+                    "px-3 py-1 rounded-full text-sm font-bold",
+                    validationData.quality === 'high' ? 'bg-emerald-100 text-emerald-700' :
+                    validationData.quality === 'medium' ? 'bg-amber-100 text-amber-700' :
+                    'bg-red-100 text-red-700'
+                  )}>
+                    {validationData.quality.toUpperCase()}
+                  </span>
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="p-4 bg-gray-50 rounded-xl">
+                    <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Completeness</p>
+                    <p className="text-2xl font-black text-gray-900">{(validationData.completeness * 100).toFixed(0)}%</p>
+                    <p className="text-xs text-gray-400">{12 - validationData.missing_months.length}/12 months</p>
+                  </div>
+                  <div className="p-4 bg-gray-50 rounded-xl">
+                    <p className="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1">Missing Months</p>
+                    <p className="text-2xl font-black text-gray-900">{validationData.missing_months.length}</p>
+                    {validationData.missing_months.length > 0 && (
+                      <div className="flex flex-wrap gap-1 mt-2">
+                        {validationData.missing_months.slice(0, 4).map(m => (
+                          <span key={m} className="text-[10px] px-1.5 py-0.5 bg-red-50 text-red-600 rounded">{m}</span>
+                        ))}
+                        {validationData.missing_months.length > 4 && (
+                          <span className="text-[10px] px-1.5 py-0.5 bg-gray-100 text-gray-500 rounded">+{validationData.missing_months.length - 4}</span>
+                        )}
+                      </div>
                     )}
                   </div>
-                  {validation && (
-                    <div className="text-xs text-gray-400 space-y-1">
-                      <p>Completeness: {(validation.completeness * 100).toFixed(0)}%</p>
-                      <p>Missing months: {validation.missing_months.length}</p>
-                      {validation.warnings.length > 0 && (
-                        <p className="text-amber-400">{validation.warnings.length} warnings</p>
-                      )}
-                    </div>
-                  )}
                 </div>
-
-                <div className="bg-white/5 rounded-2xl p-4">
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2">
-                      <FileText size={16} className="text-blue-400" />
-                      <span className="text-sm font-medium">Energy Records</span>
-                    </div>
-                    <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-blue-500/20 text-blue-400">
-                      {energyRecords.length} records
-                    </span>
-                  </div>
-                  {energyRecords.length > 0 && (
-                    <div className="text-xs text-gray-400 space-y-1">
-                      {(() => {
-                        const byType = energyRecords.reduce((acc, r) => {
-                          acc[r.energy_type] = (acc[r.energy_type] || 0) + 1;
-                          return acc;
-                        }, {} as Record<string, number>);
-                        return Object.entries(byType).map(([type, count]) => (
-                          <p key={type}>{type.replace('_', ' ')}: {count}</p>
-                        ));
-                      })()}
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              {/* Generate Report */}
-              <div className="bg-white/5 rounded-2xl p-4">
-                <div className="flex items-center justify-between mb-4">
-                  <div>
-                    <h3 className="text-sm font-medium">Generate CBAM Report</h3>
-                    <p className="text-xs text-gray-400">Create a new CBAM report for EU submission</p>
-                  </div>
-                </div>
-
-                {generateError && (
-                  <div className="mb-4 p-3 bg-red-500/20 border border-red-500/30 rounded-xl text-xs text-red-300">
-                    {generateError}
+                {validationData.warnings.length > 0 && (
+                  <div className="border border-amber-200 rounded-xl overflow-hidden">
+                    <button 
+                      onClick={() => setShowWarnings(!showWarnings)}
+                      className="w-full flex items-center justify-between p-3 bg-amber-50 hover:bg-amber-100 transition-colors"
+                    >
+                      <span className="text-sm font-medium text-amber-800">
+                        ⚠️ Warnings ({validationData.warnings.length})
+                      </span>
+                      {showWarnings ? <ChevronUp size={16} className="text-amber-600" /> : <ChevronDown size={16} className="text-amber-600" />}
+                    </button>
+                    {showWarnings && (
+                      <div className="max-h-40 overflow-y-auto p-3 bg-white">
+                        <ul className="space-y-1">
+                          {validationData.warnings.map((warning, i) => (
+                            <li key={i} className="text-xs text-amber-700 flex items-start gap-2">
+                              <span>•</span>
+                              <span>{warning}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
                   </div>
                 )}
-
-                {generateSuccess && (
-                  <div className="mb-4 p-3 bg-emerald-500/20 border border-emerald-500/30 rounded-xl text-xs text-emerald-300 flex items-center gap-2">
-                    <CheckCircle2 size={14} />
-                    Report generated successfully!
-                  </div>
-                )}
-
-                <div className="flex gap-3 flex-wrap">
-                  <button
-                    onClick={async () => {
-                      setIsGenerating(true);
-                      setGenerateError(null);
-                      setGenerateSuccess(false);
-                      try {
-                        await generateReport('transitional');
-                        setGenerateSuccess(true);
-                        setTimeout(() => setGenerateSuccess(false), 3000);
-                      } catch (err) {
-                        setGenerateError(err instanceof Error ? err.message : 'Failed to generate');
-                      } finally {
-                        setIsGenerating(false);
-                      }
-                    }}
-                    disabled={isGenerating}
-                    className="flex-1 min-w-[200px] px-4 py-3 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 rounded-xl text-sm font-bold transition-colors flex items-center justify-center gap-2"
-                  >
-                    {isGenerating ? <Loader2 size={16} className="animate-spin" /> : <FileText size={16} />}
-                    Generate Annual Report
-                  </button>
-                  <button
-                    onClick={async () => {
-                      setIsGenerating(true);
-                      setGenerateError(null);
-                      setGenerateSuccess(false);
-                      try {
-                        await generateQuarterlyReports();
-                        setGenerateSuccess(true);
-                        setTimeout(() => setGenerateSuccess(false), 3000);
-                      } catch (err) {
-                        setGenerateError(err instanceof Error ? err.message : 'Failed to generate');
-                      } finally {
-                        setIsGenerating(false);
-                      }
-                    }}
-                    disabled={isGenerating}
-                    className="flex-1 min-w-[200px] px-4 py-3 bg-purple-500 hover:bg-purple-600 disabled:opacity-50 rounded-xl text-sm font-bold transition-colors flex items-center justify-center gap-2"
-                  >
-                    {isGenerating ? <Loader2 size={16} className="animate-spin" /> : <Calendar size={16} />}
-                    Generate Quarterly Reports
-                  </button>
-                </div>
               </div>
-
-              {/* Reports List */}
-              {reports.length > 0 && (
-                <div className="space-y-3">
-                  <h3 className="text-sm font-medium text-gray-300">Generated Reports</h3>
-                  {reports.map((report) => (
-                    <ReportCard key={report.id} report={report} onDownload={downloadExcel} />
-                  ))}
-                </div>
-              )}
-            </motion.div>
+            </div>
           )}
-        </AnimatePresence>
-      </section>
 
+          {/* Generate Report Buttons */}
+          <div className="bg-gradient-to-br from-gray-900 to-gray-800 rounded-2xl p-6 shadow-xl">
+            <h3 className="text-lg font-bold text-white mb-4">Generate New Report</h3>
+            
+            {generateError && (
+              <div className="mb-4 p-3 bg-red-500/20 border border-red-500/30 rounded-xl text-sm text-red-300">
+                {generateError}
+              </div>
+            )}
+
+            {generateSuccess && (
+              <div className="mb-4 p-3 bg-emerald-500/20 border border-emerald-500/30 rounded-xl text-sm text-emerald-300 flex items-center gap-2">
+                <CheckCircle2 size={16} />
+                Report generated successfully!
+              </div>
+            )}
+
+            <div className="flex gap-4 flex-wrap">
+              <button
+                onClick={async () => {
+                  setIsGenerating(true);
+                  setGenerateError(null);
+                  setGenerateSuccess(false);
+                  try {
+                    await generateReport('transitional');
+                    setGenerateSuccess(true);
+                    setTimeout(() => setGenerateSuccess(false), 3000);
+                  } catch (err) {
+                    setGenerateError(err instanceof Error ? err.message : 'Failed to generate');
+                  } finally {
+                    setIsGenerating(false);
+                  }
+                }}
+                disabled={isGenerating}
+                className="flex-1 min-w-[200px] px-6 py-4 bg-emerald-500 hover:bg-emerald-600 disabled:opacity-50 rounded-xl text-sm font-bold text-white transition-colors flex items-center justify-center gap-2 shadow-lg cursor-pointer"
+              >
+                {isGenerating ? <Loader2 size={18} className="animate-spin" /> : <FileText size={18} />}
+                Generate Annual Report
+              </button>
+              <button
+                onClick={async () => {
+                  setIsGenerating(true);
+                  setGenerateError(null);
+                  setGenerateSuccess(false);
+                  try {
+                    await generateQuarterlyReports();
+                    setGenerateSuccess(true);
+                    setTimeout(() => setGenerateSuccess(false), 3000);
+                  } catch (err) {
+                    setGenerateError(err instanceof Error ? err.message : 'Failed to generate');
+                  } finally {
+                    setIsGenerating(false);
+                  }
+                }}
+                disabled={isGenerating}
+                className="flex-1 min-w-[200px] px-6 py-4 bg-purple-500 hover:bg-purple-600 disabled:opacity-50 rounded-xl text-sm font-bold text-white transition-colors flex items-center justify-center gap-2 shadow-lg cursor-pointer"
+              >
+                {isGenerating ? <Loader2 size={18} className="animate-spin" /> : <Calendar size={18} />}
+                Generate Quarterly Reports
+              </button>
+            </div>
+          </div>
+
+          {/* Generated Reports Grid */}
+          {reports.length > 0 && (
+            <div>
+              <h3 className="text-lg font-bold text-gray-900 mb-4">Generated Reports</h3>
+              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {reports.map((report) => (
+                  <ReportCard key={report.id} report={report} onDownload={downloadExcel} />
+                ))}
+              </div>
+            </div>
+          )}
+
+          {reports.length === 0 && (
+            <div className="bg-gray-50 rounded-2xl border-2 border-dashed border-gray-200 p-12 text-center">
+              <FileText size={48} className="mx-auto text-gray-300 mb-4" />
+              <p className="text-gray-500 font-medium">No reports generated yet</p>
+              <p className="text-sm text-gray-400 mt-1">Generate your first CBAM report above</p>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Energy Data & Upload Sections - Only show on energy tab */}
+      {activeTab === 'energy' && (
       <div className="grid lg:grid-cols-3 gap-10">
         {/* Left: Upload & Queue */}
         <div className="lg:col-span-1 space-y-8">
@@ -463,7 +791,7 @@ export function ProjectDetail() {
                 </ul>
                 <button 
                   onClick={() => setResult(null)} 
-                  className="mt-3 text-xs text-yellow-600 hover:text-yellow-800 font-medium"
+                  className="mt-3 text-xs text-yellow-600 hover:text-yellow-800 font-medium cursor-pointer"
                 >
                   Dismiss
                 </button>
@@ -492,7 +820,7 @@ export function ProjectDetail() {
             <section>
               <button
                 onClick={() => setShowFileManagement(!showFileManagement)}
-                className="w-full flex items-center justify-between p-4 bg-gradient-to-r from-emerald-50/50 to-white rounded-2xl border border-emerald-100 shadow-sm hover:shadow-md hover:border-emerald-200 transition-all"
+                className="w-full flex items-center justify-between p-4 bg-gradient-to-r from-emerald-50/50 to-white rounded-2xl border border-emerald-100 shadow-sm hover:shadow-md hover:border-emerald-200 transition-all cursor-pointer"
               >
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-9 bg-emerald-100 rounded-xl flex items-center justify-center">
@@ -523,7 +851,11 @@ export function ProjectDetail() {
                       </div>
                     </div>
                     {uploadedFiles.map(file => (
-                      <div key={file.source_file} className="bg-white rounded-xl p-3.5 border border-gray-100 shadow-sm hover:border-emerald-200 hover:shadow-md transition-all group">
+                      <div 
+                        key={file.source_file} 
+                        onClick={() => setSelectedFile(file)}
+                        className="bg-white rounded-xl p-3.5 border border-gray-100 shadow-sm hover:border-emerald-200 hover:shadow-md transition-all group cursor-pointer"
+                      >
                         <div className="flex items-start gap-3">
                           <div className="w-8 h-8 bg-gray-50 rounded-lg flex items-center justify-center flex-shrink-0 group-hover:bg-emerald-50 transition-colors">
                             <FileText size={14} className="text-gray-400 group-hover:text-emerald-500 transition-colors" />
@@ -543,7 +875,7 @@ export function ProjectDetail() {
                           <button
                             onClick={() => setConfirmToggle({ file: file.source_file, count: file.record_count })}
                             className={cn(
-                              "text-xs font-medium px-2.5 py-1.5 rounded-lg transition-all whitespace-nowrap border",
+                              "text-xs font-medium px-2.5 py-1.5 rounded-lg transition-all whitespace-nowrap border cursor-pointer",
                               file.active_count > 0
                                 ? "text-red-500/70 hover:text-red-600 bg-red-50/50 hover:bg-red-100 border-red-200/30 hover:border-red-200"
                                 : "text-emerald-500/70 hover:text-emerald-600 bg-emerald-50/50 hover:bg-emerald-100 border-emerald-200/30 hover:border-emerald-200"
@@ -592,7 +924,7 @@ export function ProjectDetail() {
                   <select
                     value={filterType}
                     onChange={e => { setFilterType(e.target.value); setCurrentPage(1); }}
-                    className="px-3 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white"
+                    className="px-3 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white cursor-pointer"
                   >
                     <option value="all">All Types</option>
                     <option value="electricity">Electricity</option>
@@ -606,7 +938,7 @@ export function ProjectDetail() {
                   <select
                     value={filterStatus}
                     onChange={e => { setFilterStatus(e.target.value); setCurrentPage(1); }}
-                    className="px-3 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white"
+                    className="px-3 py-2 text-sm border border-gray-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500 bg-white cursor-pointer"
                   >
                     <option value="all">All Status</option>
                     <option value="active">Active</option>
@@ -621,7 +953,7 @@ export function ProjectDetail() {
                         setSortDir('desc');
                       }
                     }}
-                    className="flex items-center gap-1.5 px-3 py-2 text-sm border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors"
+                    className="flex items-center gap-1.5 px-3 py-2 text-sm border border-gray-200 rounded-xl hover:bg-gray-50 transition-colors cursor-pointer"
                   >
                     {sortField === 'date' ? (
                       sortDir === 'desc' ? <ArrowDown size={14} /> : <ArrowUp size={14} />
@@ -648,16 +980,6 @@ export function ProjectDetail() {
                 </thead>
                 <tbody className="divide-y divide-gray-50">
                   {(() => {
-                    const energyTypeColors: Record<string, string> = {
-                      electricity: 'bg-yellow-100 text-yellow-700',
-                      natural_gas: 'bg-orange-100 text-orange-700',
-                      diesel: 'bg-red-100 text-red-700',
-                      coal: 'bg-gray-100 text-gray-700',
-                      lpg: 'bg-purple-100 text-purple-700',
-                      steam: 'bg-blue-100 text-blue-700',
-                      fuel_oil: 'bg-amber-100 text-amber-700'
-                    };
-
                     let filtered = energyRecords;
                     if (filterType !== 'all') {
                       filtered = filtered.filter(r => r.energy_type === filterType);
@@ -706,10 +1028,14 @@ export function ProjectDetail() {
                         return paginatedRecords.map(record => {
                           const isActive = record.is_active !== false;
                           return (
-                            <tr key={record.id} className={cn(
-                              "transition-colors",
-                              isActive ? "hover:bg-gray-50/50" : "opacity-60"
-                            )}>
+                            <tr 
+                              key={record.id} 
+                              onClick={() => setSelectedRecord(record)}
+                              className={cn(
+                                "transition-colors cursor-pointer",
+                                isActive ? "hover:bg-emerald-50" : "opacity-60"
+                              )}
+                            >
                               <td className="px-4 py-3">
                                 <p className={cn("text-sm font-medium truncate", !isActive && "line-through text-gray-400")}>
                                   {record.source_file}
@@ -744,9 +1070,9 @@ export function ProjectDetail() {
                               </td>
                               <td className="px-4 py-3 text-right">
                                 <button
-                                  onClick={() => setConfirmToggleRecord({ record })}
+                                  onClick={(e) => { e.stopPropagation(); setConfirmToggleRecord({ record }); }}
                                   className={cn(
-                                    "p-1.5 rounded-lg transition-colors",
+                                    "p-1.5 rounded-lg transition-colors cursor-pointer",
                                     isActive 
                                       ? "text-gray-400 hover:text-red-500 hover:bg-red-50" 
                                       : "text-green-500 hover:text-green-600 hover:bg-green-50"
@@ -783,7 +1109,7 @@ export function ProjectDetail() {
                       <button
                         onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
                         disabled={currentPage === 1}
-                        className="px-3 py-1.5 text-xs font-medium text-gray-600 hover:text-gray-900 disabled:opacity-40 disabled:cursor-not-allowed rounded-lg hover:bg-gray-100 transition-colors"
+                        className="px-3 py-1.5 text-xs font-medium text-gray-600 hover:text-gray-900 disabled:opacity-40 disabled:cursor-not-allowed rounded-lg hover:bg-gray-100 transition-colors cursor-pointer"
                       >
                         Previous
                       </button>
@@ -803,7 +1129,7 @@ export function ProjectDetail() {
                             key={page}
                             onClick={() => setCurrentPage(page)}
                             className={cn(
-                              "w-8 h-8 text-xs font-medium rounded-lg transition-colors",
+                              "w-8 h-8 text-xs font-medium rounded-lg transition-colors cursor-pointer",
                               currentPage === page
                                 ? "bg-emerald-100 text-emerald-700"
                                 : "text-gray-600 hover:bg-gray-100"
@@ -816,7 +1142,7 @@ export function ProjectDetail() {
                       <button
                         onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
                         disabled={currentPage === totalPages}
-                        className="px-3 py-1.5 text-xs font-medium text-gray-600 hover:text-gray-900 disabled:opacity-40 disabled:cursor-not-allowed rounded-lg hover:bg-gray-100 transition-colors"
+                        className="px-3 py-1.5 text-xs font-medium text-gray-600 hover:text-gray-900 disabled:opacity-40 disabled:cursor-not-allowed rounded-lg hover:bg-gray-100 transition-colors cursor-pointer"
                       >
                         Next
                       </button>
@@ -836,6 +1162,12 @@ export function ProjectDetail() {
           )}
         </div>
       </div>
+      )}
+
+      {/* Settings Tab - Inline ProjectSettings */}
+      {activeTab === 'settings' && id && (
+        <ProjectSettings />
+      )}
 
       {/* Confirmation Dialog - Toggle File */}
       <AnimatePresence>
@@ -867,7 +1199,7 @@ export function ProjectDetail() {
               <div className="flex gap-3 justify-end">
                 <button 
                   onClick={() => setConfirmToggle(null)} 
-                  className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-xl text-sm font-medium"
+                  className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-xl text-sm font-medium cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -876,9 +1208,11 @@ export function ProjectDetail() {
                     await toggleFileRecordsAction(confirmToggle.file);
                     setConfirmToggle(null);
                   }}
-                  className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-medium"
+                  disabled={toggleLoading}
+                  className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                 >
-                  Confirm
+                  {toggleLoading && <Loader2 size={16} className="animate-spin" />}
+                  {toggleLoading ? 'Loading...' : 'Confirm'}
                 </button>
               </div>
             </motion.div>
@@ -916,26 +1250,251 @@ export function ProjectDetail() {
                 }
               </p>
               <div className="flex gap-3 justify-end">
-                          <button
-                            onClick={() => setConfirmToggle({ file: file.source_file, count: file.record_count })}
-                            className={cn(
-                              "text-xs font-medium px-2.5 py-1.5 rounded-lg transition-all whitespace-nowrap border",
-                              file.active_count > 0
-                                ? "text-red-500/70 hover:text-red-600 bg-red-50/50 hover:bg-red-100 border-red-200/30 hover:border-red-200"
-                                : "text-emerald-500/70 hover:text-emerald-600 bg-emerald-50/50 hover:bg-emerald-100 border-emerald-200/30 hover:border-emerald-200"
-                            )}
-                          >
-                            {file.active_count > 0 ? 'Disable' : 'Enable'}
-                          </button>
+                <button 
+                  onClick={() => setConfirmToggleRecord(null)}
+                  className="px-4 py-2 text-gray-700 hover:bg-gray-100 rounded-xl text-sm font-medium cursor-pointer"
+                >
+                  Cancel
+                </button>
                 <button 
                   onClick={async () => {
                     await toggleRecord(confirmToggleRecord.record.id);
                     setConfirmToggleRecord(null);
                   }}
-                  className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-medium"
+                  disabled={toggleLoading}
+                  className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-sm font-medium cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                 >
-                  Confirm
+                  {toggleLoading && <Loader2 size={16} className="animate-spin" />}
+                  {toggleLoading ? 'Loading...' : 'Confirm'}
                 </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Record Detail Modal */}
+      <AnimatePresence>
+        {selectedRecord && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+            onClick={() => setSelectedRecord(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="bg-white rounded-2xl p-6 max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl"
+              onClick={e => e.stopPropagation()}
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between mb-6 pb-4 border-b border-gray-100">
+                <div className="flex items-center gap-3">
+                  <div className={cn("w-12 h-12 rounded-xl flex items-center justify-center", energyTypeColors[selectedRecord.energy_type] || "bg-gray-100")}>
+                    <Zap size={24} className={energyTypeColors[selectedRecord.energy_type]?.split(' ')[1] || "text-gray-600"} />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-bold text-gray-900 capitalize">{selectedRecord.energy_type?.replace('_', ' ')}</h3>
+                    <p className="text-xs text-gray-500">Record Details</p>
+                  </div>
+                </div>
+                <button onClick={() => setSelectedRecord(null)} className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
+                  <XCircle size={20} className="text-gray-400" />
+                </button>
+              </div>
+              
+              {/* Status Badge */}
+              <div className="mb-6">
+                <span className={cn(
+                  "inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-semibold",
+                  selectedRecord.is_active !== false 
+                    ? "bg-emerald-100 text-emerald-700" 
+                    : "bg-gray-100 text-gray-500"
+                )}>
+                  {selectedRecord.is_active !== false ? <CheckCircle2 size={16} /> : <XCircle size={16} />}
+                  {selectedRecord.is_active !== false ? 'Active' : 'Disabled'}
+                </span>
+              </div>
+              
+              {/* Info Cards */}
+              <div className="space-y-4">
+                {/* Value & Period */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Gauge size={16} className="text-gray-400" />
+                      <p className="text-xs font-medium text-gray-400 uppercase">Value</p>
+                    </div>
+                    <p className="text-lg font-bold text-gray-900">{selectedRecord.metric_value?.toLocaleString()}</p>
+                    <p className="text-sm font-medium text-gray-500">{selectedRecord.metric_unit}</p>
+                  </div>
+                  <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Calendar size={16} className="text-gray-400" />
+                      <p className="text-xs font-medium text-gray-400 uppercase">Period</p>
+                    </div>
+                    <p className="text-lg font-bold text-gray-900">{selectedRecord.period_month || 'N/A'}</p>
+                    <p className="text-sm font-medium text-gray-500">Month</p>
+                  </div>
+                </div>
+                
+                {/* Source File */}
+                <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
+                  <div className="flex items-center gap-2 mb-2">
+                    <FileText size={16} className="text-gray-400" />
+                    <p className="text-xs font-medium text-gray-400 uppercase">Source File</p>
+                  </div>
+                  <p className="text-sm font-semibold text-gray-900 truncate">{selectedRecord.source_file}</p>
+                </div>
+                
+                {/* Confidence & Method */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Target size={16} className="text-gray-400" />
+                      <p className="text-xs font-medium text-gray-400 uppercase">Confidence</p>
+                    </div>
+                    <p className="text-lg font-bold text-gray-900">{((selectedRecord.extraction_confidence || selectedRecord.confidence_score || 0.8) * 100).toFixed(0)}%</p>
+                  </div>
+                  <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Flame size={16} className="text-gray-400" />
+                      <p className="text-xs font-medium text-gray-400 uppercase">Method</p>
+                    </div>
+                    <p className="text-sm font-semibold text-gray-900 capitalize">{selectedRecord.extraction_method?.replace('_', ' ') || 'AI Extraction'}</p>
+                  </div>
+                </div>
+
+                {/* Open File Button */}
+                {selectedRecord.source_file_url && (
+                  <div className="pt-4">
+                    <a
+                      href={selectedRecord.source_file_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-center gap-2 w-full px-6 py-3 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white rounded-xl text-sm font-semibold transition-all shadow-lg shadow-emerald-200 hover:shadow-xl"
+                    >
+                      <ExternalLink size={18} />
+                      Open Source File
+                    </a>
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* File Detail Modal */}
+      <AnimatePresence>
+        {selectedFile && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+            onClick={() => setSelectedFile(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="bg-white rounded-2xl p-6 max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl"
+              onClick={e => e.stopPropagation()}
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between mb-6 pb-4 border-b border-gray-100">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-xl flex items-center justify-center">
+                    <FileText size={24} className="text-white" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-bold text-gray-900">File Details</h3>
+                    <p className="text-xs text-gray-500">Uploaded file information</p>
+                  </div>
+                </div>
+                <button onClick={() => setSelectedFile(null)} className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
+                  <XCircle size={20} className="text-gray-400" />
+                </button>
+              </div>
+              
+              {/* Info Cards */}
+              <div className="space-y-4">
+                {/* File Name */}
+                <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
+                  <div className="flex items-center gap-2 mb-2">
+                    <FolderOpen size={16} className="text-gray-400" />
+                    <p className="text-xs font-medium text-gray-400 uppercase">File Name</p>
+                  </div>
+                  <p className="text-sm font-semibold text-gray-900 truncate">{selectedFile.source_file}</p>
+                </div>
+                
+                {/* Records Count */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Clock size={16} className="text-gray-400" />
+                      <p className="text-xs font-medium text-gray-400 uppercase">Total Records</p>
+                    </div>
+                    <p className="text-lg font-bold text-gray-900">{selectedFile.record_count}</p>
+                  </div>
+                  <div className="bg-emerald-50 rounded-xl p-4 border border-emerald-100">
+                    <div className="flex items-center gap-2 mb-2">
+                      <CheckCircle2 size={16} className="text-emerald-500" />
+                      <p className="text-xs font-medium text-emerald-600 uppercase">Active Records</p>
+                    </div>
+                    <p className="text-lg font-bold text-emerald-700">{selectedFile.active_count}</p>
+                  </div>
+                </div>
+                
+                {/* Energy Types */}
+                <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
+                  <div className="flex items-center gap-2 mb-3">
+                    <Zap size={16} className="text-gray-400" />
+                    <p className="text-xs font-medium text-gray-400 uppercase">Energy Types</p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedFile.energy_types?.map((type: string) => (
+                      <span key={type} className="text-xs px-3 py-1.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold">
+                        {type.replace('_', ' ')}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+                
+                {/* Periods */}
+                <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
+                  <div className="flex items-center gap-2 mb-3">
+                    <Calendar size={16} className="text-gray-400" />
+                    <p className="text-xs font-medium text-gray-400 uppercase">Periods Covered</p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {selectedFile.periods?.map((period: string) => (
+                      <span key={period} className="text-xs px-3 py-1.5 rounded-lg bg-gray-200 text-gray-700 font-medium">
+                        {period}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Open File Button */}
+                <div className="pt-4">
+                  <button
+                    onClick={() => {
+                      const record = energyRecords.find(r => r.source_file === selectedFile.source_file);
+                      if (record?.source_file_url) {
+                        window.open(record.source_file_url, '_blank');
+                      }
+                    }}
+                    className="flex items-center justify-center gap-2 w-full px-6 py-3 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white rounded-xl text-sm font-semibold transition-all shadow-lg shadow-emerald-200 hover:shadow-xl"
+                  >
+                    <ExternalLink size={18} />
+                    Open Source File
+                  </button>
+                </div>
               </div>
             </motion.div>
           </motion.div>
@@ -995,16 +1554,16 @@ interface ReportCardProps {
 
 function ReportCard({ report, onDownload }: ReportCardProps) {
   const statusColors = {
-    draft: 'bg-gray-500/20 text-gray-300',
-    verified: 'bg-blue-500/20 text-blue-300',
-    submitted: 'bg-amber-500/20 text-amber-300',
-    accepted: 'bg-emerald-500/20 text-emerald-300',
-    rejected: 'bg-red-500/20 text-red-300'
+    draft: 'bg-gray-100 text-gray-600',
+    verified: 'bg-blue-100 text-blue-700',
+    submitted: 'bg-amber-100 text-amber-700',
+    accepted: 'bg-emerald-100 text-emerald-700',
+    rejected: 'bg-red-100 text-red-700'
   };
 
   const formatColors = {
-    transitional: 'bg-emerald-500/20 text-emerald-300',
-    final: 'bg-blue-500/20 text-blue-300'
+    transitional: 'bg-emerald-100 text-emerald-700',
+    final: 'bg-blue-100 text-blue-700'
   };
 
   const rp = (report.json_report as any)?.reporting_period || {};
@@ -1013,15 +1572,15 @@ function ReportCard({ report, onDownload }: ReportCardProps) {
   const quarterLabel = quarter && year ? `${quarter} ${year}` : null;
 
   return (
-    <div className="bg-white/5 rounded-xl p-4 flex items-center justify-between">
+    <div className="bg-white rounded-xl border border-gray-200 p-4 flex items-center justify-between hover:shadow-md transition-shadow">
       <div className="flex items-center gap-4">
-        <div className="w-10 h-10 bg-emerald-500/20 rounded-xl flex items-center justify-center text-emerald-400">
-          <FileText size={20} />
+        <div className="w-12 h-12 bg-emerald-50 rounded-xl flex items-center justify-center text-emerald-600">
+          <FileText size={24} />
         </div>
         <div>
           <div className="flex items-center gap-2 mb-1">
             {quarterLabel && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-purple-500/20 text-purple-300">
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-purple-100 text-purple-700">
                 {quarterLabel}
               </span>
             )}
@@ -1032,17 +1591,17 @@ function ReportCard({ report, onDownload }: ReportCardProps) {
               {report.status}
             </span>
           </div>
-          <p className="text-sm text-gray-300">
-            {report.emissions_total.toFixed(2)} tCO2e | {(report.emissions_per_tonne).toFixed(4)} tCO2e/tne
+          <p className="text-sm font-semibold text-gray-900">
+            {report.emissions_total.toFixed(2)} tCO₂e | <span className="font-medium text-gray-600">{(report.emissions_per_tonne).toFixed(4)} tCO₂e/tne</span>
           </p>
-          <p className="text-xs text-gray-500 mt-1">
-            {format(new Date(report.created_at), 'MMM d, yyyy')} | Quality: {report.data_quality}
+          <p className="text-xs text-gray-500 mt-0.5">
+            {format(new Date(report.created_at), 'MMM d, yyyy')} • Quality: {report.data_quality}
           </p>
         </div>
       </div>
       <button
         onClick={() => onDownload(report.id, report)}
-        className="p-3 bg-white/10 hover:bg-white/20 rounded-xl transition-colors text-white"
+        className="p-3 bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-colors text-white shadow-sm cursor-pointer"
         title="Download Excel"
       >
         <Download size={18} />

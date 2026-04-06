@@ -1,18 +1,30 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 import { supabase } from '../lib/supabase';
 import { motion } from 'motion/react';
-import { Mail, Lock, ArrowRight, Github, Chrome, AlertCircle } from 'lucide-react';
+import { Mail, Lock, ArrowRight, ArrowLeft, Github, Chrome, AlertCircle } from 'lucide-react';
 
 export function Login() {
+  const { user, loading, signIn } = useAuth();
+  const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const { signIn } = useAuth();
-  const navigate = useNavigate();
   const [isLoading, setIsLoading] = useState(false);
 
   const [error, setError] = useState<string | null>(null);
+
+  if (loading) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-gray-50">
+        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-emerald-600"></div>
+      </div>
+    );
+  }
+
+  if (user) {
+    return <Navigate to="/dashboard" replace />;
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -61,7 +73,11 @@ export function Login() {
         className="max-w-md w-full"
       >
         <div className="text-center mb-10">
-          <Link to="/" className="text-3xl font-bold text-emerald-600 tracking-tight">
+          <Link to="/" className="inline-flex items-center gap-2 text-gray-500 hover:text-gray-900 mb-4">
+            <ArrowLeft size={16} />
+            Back to Home
+          </Link>
+          <Link to="/" className="text-3xl font-bold text-emerald-600 tracking-tight block">
             CBAM<span className="text-gray-900">-Certify</span>
           </Link>
           <h2 className="mt-6 text-3xl font-extrabold text-gray-900 tracking-tight">Welcome back</h2>
@@ -131,7 +147,7 @@ export function Login() {
                 <label className="ml-2 block text-sm text-gray-600 font-medium">Remember me</label>
               </div>
               <div className="text-sm">
-                <a href="#" className="font-semibold text-emerald-600 hover:text-emerald-500">Forgot password?</a>
+                <a href="mailto:support@cbam-certify.com" className="font-semibold text-emerald-600 hover:text-emerald-500">Forgot password?</a>
               </div>
             </div>
 

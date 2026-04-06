@@ -203,7 +203,7 @@ export function Dashboard() {
             Recent Audits
           </h2>
           <button 
-            onClick={() => navigate('/history')}
+            onClick={() => navigate('/dashboard/history')}
             className="text-sm font-bold text-emerald-600 hover:underline"
           >
             View All History

@@ -1,4 +1,4 @@
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { LayoutDashboard, FilePlus, History, Settings, LogOut, ChevronRight } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { useAuth } from '../hooks/useAuth';
@@ -7,11 +7,12 @@ const menuItems = [
   { icon: LayoutDashboard, label: 'Overview', path: '/dashboard' },
   { icon: FilePlus, label: 'New Project', path: '/dashboard/new' },
   { icon: History, label: 'Audit History', path: '/dashboard/history' },
-  { icon: Settings, label: 'Settings', path: '/dashboard/settings' },
+  { icon: Settings, label: 'Profile Settings', path: '/dashboard/settings' },
 ];
 
 export function Sidebar() {
   const location = useLocation();
+  const navigate = useNavigate();
   const { signOut } = useAuth();
 
   return (
@@ -42,7 +43,7 @@ export function Sidebar() {
       
       <div className="p-6 border-t border-gray-100">
         <button 
-          onClick={signOut}
+          onClick={async () => { await signOut(); navigate('/login'); }}
           className="flex items-center gap-3 w-full px-4 py-3 text-gray-500 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all group"
         >
           <LogOut size={20} className="text-gray-400 group-hover:text-red-500" />

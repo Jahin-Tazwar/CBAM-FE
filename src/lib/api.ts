@@ -114,6 +114,32 @@ interface UploadBillResponse {
   cleaning_metadata?: CleaningMetadata;
 }
 
+interface UploadBillsResponse {
+  status: string;
+  message: string;
+  total_files: number;
+  successful_files: number;
+  failed_files: number;
+  total_records_saved: number;
+  results: Array<{
+    status: string;
+    file_path: string;
+    records_saved: number;
+    records: Array<{
+      energy_data_id: string;
+      energy_type: string;
+      metric_value: number;
+      metric_unit: string;
+      period_month: string;
+      source_label?: string;
+      confidence?: number;
+    }>;
+    source_file?: string;
+    annotated_url?: string;
+    error?: string;
+  }>;
+}
+
 interface QuarterlyReport {
   quarter: string;
   period_start: string;
@@ -152,6 +178,26 @@ export async function uploadBill(filePath: string, projectId: string): Promise<U
   if (!response.ok) {
     const error = await response.json().catch(() => ({ detail: 'Failed to upload bill' }));
     throw new Error(error.detail || 'Failed to upload bill');
+  }
+  
+  return response.json();
+}
+
+export async function uploadBills(filePaths: string[], projectId: string): Promise<UploadBillsResponse> {
+  const headers = await getAuthHeaders();
+  
+  const response = await fetch(`${API_BASE_URL}/upload-bills`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      file_paths: filePaths,
+      project_id: projectId
+    })
+  });
+  
+  if (!response.ok) {
+    const error = await response.json().catch(() => ({ detail: 'Failed to upload bills' }));
+    throw new Error(error.detail || 'Failed to upload bills');
   }
   
   return response.json();
@@ -428,7 +474,7 @@ export type {
   CBAMReportResponse, 
   CBAMReportRecord,
   EnergyDataRecord,
-  UploadBillResponse,
-  QuarterlyReport,
-  FileSummary
+  FileSummary,
+  UploadBillsResponse,
+  QuarterlyReport
 };

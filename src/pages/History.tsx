@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Search, ChevronDown, CheckCircle2, XCircle, ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
+import { Search, ChevronDown, CheckCircle2, XCircle, ArrowUpDown, ArrowUp, ArrowDown, ExternalLink, XCircle as XCircleIcon, Zap, Gauge, Calendar, FileText, Target, Flame, FolderOpen } from 'lucide-react';
 import { format } from 'date-fns';
 import { useProjects } from '../hooks/useProjects';
 import { cn } from '../lib/utils';
@@ -38,6 +38,7 @@ export function History() {
   const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 10;
+  const [selectedRecord, setSelectedRecord] = useState<EnergyRecord | null>(null);
 
   useEffect(() => {
     if (projects.length > 0 && !selectedProjectId) {
@@ -229,7 +230,11 @@ export function History() {
               {paginatedRecords.length === 0 ? (
                 <tr><td colSpan={7} className="text-center py-12 text-gray-400">No records match your filters</td></tr>
               ) : paginatedRecords.map(record => (
-                <tr key={record.id} className={cn("transition-colors", record.is_active !== false ? "hover:bg-gray-50/50" : "opacity-60")}>
+                <tr 
+                  key={record.id} 
+                  onClick={() => setSelectedRecord(record)}
+                  className={cn("transition-colors cursor-pointer", record.is_active !== false ? "hover:bg-emerald-50" : "opacity-60")}
+                >
                   <td className="px-4 py-3"><p className="text-sm font-medium truncate">{record.source_file}</p></td>
                   <td className="px-4 py-3">
                     <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-bold uppercase", energyTypeColors[record.energy_type] || 'bg-gray-100 text-gray-600')}>
@@ -257,7 +262,7 @@ export function History() {
             <div className="flex items-center justify-between px-6 py-3 border-t border-gray-100 bg-gray-50/50">
               <p className="text-xs text-gray-500">Showing {(currentPage - 1) * pageSize + 1}-{Math.min(currentPage * pageSize, filteredRecords.length)} of {filteredRecords.length}</p>
               <div className="flex items-center gap-1">
-                <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="px-3 py-1.5 text-xs font-medium text-gray-600 hover:text-gray-900 disabled:opacity-40 disabled:cursor-not-allowed rounded-lg hover:bg-gray-100 transition-colors">Previous</button>
+                <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="px-3 py-1.5 text-xs font-medium text-gray-600 hover:text-gray-900 disabled:opacity-40 disabled:cursor-not-allowed rounded-lg hover:bg-gray-100 transition-colors cursor-pointer">Previous</button>
                 {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
                   let page: number;
                   if (totalPages <= 5) page = i + 1;
@@ -265,10 +270,10 @@ export function History() {
                   else if (currentPage >= totalPages - 2) page = totalPages - 4 + i;
                   else page = currentPage - 2 + i;
                   return (
-                    <button key={page} onClick={() => setCurrentPage(page)} className={cn("w-8 h-8 text-xs font-medium rounded-lg transition-colors", currentPage === page ? "bg-emerald-100 text-emerald-700" : "text-gray-600 hover:bg-gray-100")}>{page}</button>
+                    <button key={page} onClick={() => setCurrentPage(page)} className={cn("w-8 h-8 text-xs font-medium rounded-lg transition-colors cursor-pointer", currentPage === page ? "bg-emerald-100 text-emerald-700" : "text-gray-600 hover:bg-gray-100")}>{page}</button>
                   );
                 })}
-                <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="px-3 py-1.5 text-xs font-medium text-gray-600 hover:text-gray-900 disabled:opacity-40 disabled:cursor-not-allowed rounded-lg hover:bg-gray-100 transition-colors">Next</button>
+                <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="px-3 py-1.5 text-xs font-medium text-gray-600 hover:text-gray-900 disabled:opacity-40 disabled:cursor-not-allowed rounded-lg hover:bg-gray-100 transition-colors cursor-pointer">Next</button>
               </div>
             </div>
           )}
@@ -282,6 +287,132 @@ export function History() {
           <p className="text-gray-500 text-sm mt-1">Upload energy bills to see extraction records here.</p>
         </div>
       )}
+
+      {/* Record Detail Modal */}
+      <AnimatePresence>
+        {selectedRecord && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+            onClick={() => setSelectedRecord(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="bg-white rounded-2xl p-6 max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl"
+              onClick={e => e.stopPropagation()}
+            >
+              {/* Header */}
+              <div className="flex items-center justify-between mb-6 pb-4 border-b border-gray-100">
+                <div className="flex items-center gap-3">
+                  <div className={cn("w-12 h-12 rounded-xl flex items-center justify-center", energyTypeColors[selectedRecord.energy_type] || "bg-gray-100")}>
+                    <Zap size={24} className={energyTypeColors[selectedRecord.energy_type]?.split(' ')[1] || "text-gray-600"} />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-bold text-gray-900 capitalize">{selectedRecord.energy_type?.replace('_', ' ')}</h3>
+                    <p className="text-xs text-gray-500">Record Details</p>
+                  </div>
+                </div>
+                <button onClick={() => setSelectedRecord(null)} className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
+                  <XCircleIcon size={20} className="text-gray-400" />
+                </button>
+              </div>
+              
+              {/* Status Badge */}
+              <div className="mb-6">
+                <span className={cn(
+                  "inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-semibold",
+                  selectedRecord.is_active !== false 
+                    ? "bg-emerald-100 text-emerald-700" 
+                    : "bg-gray-100 text-gray-500"
+                )}>
+                  {selectedRecord.is_active !== false ? <CheckCircle2 size={16} /> : <XCircle size={16} />}
+                  {selectedRecord.is_active !== false ? 'Active' : 'Disabled'}
+                </span>
+              </div>
+              
+              {/* Info Cards */}
+              <div className="space-y-4">
+                {/* Value & Period */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Gauge size={16} className="text-gray-400" />
+                      <p className="text-xs font-medium text-gray-400 uppercase">Value</p>
+                    </div>
+                    <p className="text-lg font-bold text-gray-900">{selectedRecord.metric_value?.toLocaleString()}</p>
+                    <p className="text-sm font-medium text-gray-500">{selectedRecord.metric_unit}</p>
+                  </div>
+                  <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Calendar size={16} className="text-gray-400" />
+                      <p className="text-xs font-medium text-gray-400 uppercase">Period</p>
+                    </div>
+                    <p className="text-lg font-bold text-gray-900">{selectedRecord.period_month || 'N/A'}</p>
+                    <p className="text-sm font-medium text-gray-500">Month</p>
+                  </div>
+                </div>
+                
+                {/* Source File */}
+                <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
+                  <div className="flex items-center gap-2 mb-2">
+                    <FileText size={16} className="text-gray-400" />
+                    <p className="text-xs font-medium text-gray-400 uppercase">Source File</p>
+                  </div>
+                  <p className="text-sm font-semibold text-gray-900 truncate">{selectedRecord.source_file}</p>
+                </div>
+                
+                {/* Confidence & Method */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Target size={16} className="text-gray-400" />
+                      <p className="text-xs font-medium text-gray-400 uppercase">Confidence</p>
+                    </div>
+                    <p className="text-lg font-bold text-gray-900">{((selectedRecord.extraction_confidence || selectedRecord.confidence_score || 0.8) * 100).toFixed(0)}%</p>
+                  </div>
+                  <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Flame size={16} className="text-gray-400" />
+                      <p className="text-xs font-medium text-gray-400 uppercase">Method</p>
+                    </div>
+                    <p className="text-sm font-semibold text-gray-900 capitalize">{selectedRecord.extraction_method?.replace('_', ' ') || 'AI Extraction'}</p>
+                  </div>
+                </div>
+
+                {/* Created Date */}
+                <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
+                  <div className="flex items-center gap-2 mb-2">
+                    <FolderOpen size={16} className="text-gray-400" />
+                    <p className="text-xs font-medium text-gray-400 uppercase">Created</p>
+                  </div>
+                  <p className="text-sm font-semibold text-gray-900">
+                    {selectedRecord.created_at ? format(new Date(selectedRecord.created_at), 'MMM d, yyyy HH:mm') : 'N/A'}
+                  </p>
+                </div>
+
+                {/* Open File Button */}
+                {selectedRecord.source_file_url && (
+                  <div className="pt-4">
+                    <a
+                      href={selectedRecord.source_file_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center justify-center gap-2 w-full px-6 py-3 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white rounded-xl text-sm font-semibold transition-all shadow-lg shadow-emerald-200 hover:shadow-xl"
+                    >
+                      <ExternalLink size={18} />
+                      Open Source File
+                    </a>
+                  </div>
+                )}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }

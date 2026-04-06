@@ -8,6 +8,8 @@ import { Dashboard } from './pages/Dashboard';
 import { ProjectDetail } from './pages/ProjectDetail';
 import { NewAudit } from './pages/NewAudit';
 import { History } from './pages/History';
+import { ProfileSettings } from './pages/ProfileSettings';
+import { ProjectSettings } from './pages/ProjectSettings';
 
 export default function App() {
   return (
@@ -23,12 +25,10 @@ export default function App() {
           <Route path="/dashboard" element={<DashboardLayout />}>
             <Route index element={<Dashboard />} />
             <Route path="project/:id" element={<ProjectDetail />} />
+            <Route path="project/:id/settings" element={<ProjectSettings />} />
             <Route path="new" element={<NewAudit />} />
             <Route path="history" element={<History />} />
-            <Route path="settings" element={<div className="p-8 bg-white rounded-3xl border border-gray-100 shadow-sm">
-              <h2 className="text-2xl font-bold text-gray-900 mb-4">Account Settings</h2>
-              <p className="text-gray-500">Manage your profile and company information.</p>
-            </div>} />
+            <Route path="settings" element={<ProfileSettings />} />
           </Route>
 
           {/* Fallback */}
