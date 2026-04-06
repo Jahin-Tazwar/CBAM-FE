@@ -503,7 +503,7 @@ export function ProjectDetail() {
             </div>
 
             {/* Energy Breakdown & Methodology - Side by Side */}
-            <div className="grid lg:grid-cols-2 gap-6">
+            <div className="grid lg:grid-cols-2 gap-6 overflow-hidden">
               {/* Energy Breakdown Table */}
               {(() => {
                 if (!emissionsData) return null;
@@ -521,7 +521,7 @@ export function ProjectDetail() {
                 
                 if (breakdown.length === 0) {
                   return (
-                    <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+                    <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 overflow-hidden min-w-0">
                       <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
                         <Zap size={20} className="text-emerald-600" />
                         Energy Breakdown
@@ -533,22 +533,22 @@ export function ProjectDetail() {
                   );
                 }
                 
-                return (
-                  <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
-                    <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
-                      <Zap size={20} className="text-emerald-600" />
-                      Energy Breakdown
-                    </h3>
-                    <div className="overflow-x-auto">
-                      <table className="w-full">
-                        <thead>
-                          <tr className="border-b border-gray-100">
-                            <th className="text-left px-3 py-3 text-[10px] font-bold text-gray-400 uppercase tracking-widest">Energy Type</th>
-                            <th className="text-right px-3 py-3 text-[10px] font-bold text-gray-400 uppercase tracking-widest">Emissions (tCO₂e)</th>
-                            <th className="text-right px-3 py-3 text-[10px] font-bold text-gray-400 uppercase tracking-widest w-[60px]">%</th>
-                            <th className="text-left px-3 py-3 text-[10px] font-bold text-gray-400 uppercase tracking-widest w-[120px]">Visual</th>
-                          </tr>
-                        </thead>
+                  return (
+                    <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 overflow-hidden min-w-0">
+                      <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+                        <Zap size={20} className="text-emerald-600" />
+                        Energy Breakdown
+                      </h3>
+                      <div className="overflow-x-auto">
+                        <table className="w-full min-w-[400px]">
+                          <thead>
+                            <tr className="border-b border-gray-100">
+                              <th className="text-left px-2 py-2 text-[10px] font-bold text-gray-400 uppercase tracking-widest">Energy Type</th>
+                              <th className="text-right px-2 py-2 text-[10px] font-bold text-gray-400 uppercase tracking-widest">Emissions</th>
+                              <th className="text-right px-2 py-2 text-[10px] font-bold text-gray-400 uppercase tracking-widest w-[50px]">%</th>
+                              <th className="text-left px-2 py-2 text-[10px] font-bold text-gray-400 uppercase tracking-widest w-[80px]">Visual</th>
+                            </tr>
+                          </thead>
                         <tbody className="divide-y divide-gray-50">
                           {breakdown.map(item => {
                             const pct = total > 0 ? (item.value / total) * 100 : 0;
@@ -574,23 +574,23 @@ export function ProjectDetail() {
                             const dotColor = dotColors[item.type] || 'bg-gray-400';
                             return (
                               <tr key={item.type} className="hover:bg-gray-50 transition-colors group">
-                                <td className="px-3 py-3">
+                                <td className="px-2 py-2">
                                   <div className="flex items-center gap-2">
-                                    <span className={cn("w-2.5 h-2.5 rounded-full", dotColor)} />
+                                    <span className={cn("w-2 h-2 rounded-full", dotColor)} />
                                     <span className="text-sm font-medium text-gray-900 capitalize">{item.type.replace('_', ' ')}</span>
                                   </div>
                                 </td>
-                                <td className="px-3 py-3 text-right">
+                                <td className="px-2 py-2 text-right">
                                   <span className="text-sm font-bold text-gray-900">{item.value.toLocaleString()}</span>
                                 </td>
-                                <td className="px-3 py-3 text-right">
+                                <td className="px-2 py-2 text-right">
                                   <span className="text-sm text-gray-500">{pct.toFixed(1)}%</span>
                                 </td>
-                                <td className="px-3 py-3">
+                                <td className="px-2 py-2">
                                   <div className="h-2 bg-gray-100 rounded-full overflow-hidden">
                                     <div 
                                       className={cn("h-full rounded-full", barColor)}
-                                      style={{ width: `${pct}%` }}
+                                      style={{ width: `${Math.max(pct, 5)}%` }}
                                     />
                                   </div>
                                 </td>
@@ -600,16 +600,16 @@ export function ProjectDetail() {
                         </tbody>
                         <tfoot>
                           <tr className="border-t-2 border-gray-200 bg-gray-50">
-                            <td className="px-3 py-3">
+                            <td className="px-2 py-2">
                               <span className="text-sm font-bold text-gray-900">Total</span>
                             </td>
-                            <td className="px-3 py-3 text-right">
+                            <td className="px-2 py-2 text-right">
                               <span className="text-sm font-bold text-gray-900">{total.toLocaleString()}</span>
                             </td>
-                            <td className="px-3 py-3 text-right">
+                            <td className="px-2 py-2 text-right">
                               <span className="text-sm font-bold text-gray-900">100%</span>
                             </td>
-                            <td className="px-3 py-3"></td>
+                            <td className="px-2 py-2"></td>
                           </tr>
                         </tfoot>
                       </table>
@@ -619,7 +619,7 @@ export function ProjectDetail() {
               })()}
 
               {/* Methodology Panel */}
-              <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+              <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6 overflow-hidden min-w-0">
                 <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
                   <Info size={20} className="text-emerald-600" />
                   Methodology
