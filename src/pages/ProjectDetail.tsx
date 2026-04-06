@@ -35,7 +35,8 @@ import {
   Gauge,
   Target,
   BarChart3,
-  ExternalLink
+  ExternalLink,
+  Info
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useDropzone } from 'react-dropzone';
@@ -603,6 +604,28 @@ export function ProjectDetail() {
               })()
             )}
 
+          </div>
+
+          {/* Methodology Panel */}
+          <div className="bg-white rounded-2xl border border-gray-200 shadow-sm p-6">
+            <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
+              <Info size={20} className="text-emerald-600" />
+              Methodology
+            </h3>
+            <ul className="space-y-3">
+              <li className="flex items-start gap-3 text-sm text-gray-600">
+                <CheckCircle2 size={16} className="text-emerald-500 mt-0.5 flex-shrink-0" />
+                <span>Emissions calculated using default factors (IEA 2025)</span>
+              </li>
+              <li className="flex items-start gap-3 text-sm text-gray-600">
+                <CheckCircle2 size={16} className="text-emerald-500 mt-0.5 flex-shrink-0" />
+                <span>Scope 2 calculated using grid factor for {project?.factory_country || 'Unknown'}</span>
+              </li>
+              <li className="flex items-start gap-3 text-sm text-gray-600">
+                <CheckCircle2 size={16} className="text-emerald-500 mt-0.5 flex-shrink-0" />
+                <span>No supplier-specific data provided</span>
+              </li>
+            </ul>
           </div>
 
           {/* Data Quality Panel - Full Width Below */}
