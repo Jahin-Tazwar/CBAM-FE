@@ -46,6 +46,7 @@ import { useCBAMReports } from '../hooks/useCBAMReports';
 import { useProjectData } from '../hooks/useProjectData';
 import { format } from 'date-fns';
 import { cn } from '../lib/utils';
+import { supabase } from '../lib/supabase';
 import { CBAMReportRecord } from '../lib/api';
 import { PieChart, Pie, Cell, LineChart, Line, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Legend } from 'recharts';
 import { ProjectSettings } from './ProjectSettings';
@@ -100,6 +101,9 @@ export function ProjectDetail() {
   const [selectedRecord, setSelectedRecord] = useState<any | null>(null);
   const [selectedFile, setSelectedFile] = useState<any | null>(null);
   const [selectedReport, setSelectedReport] = useState<CBAMReportRecord | null>(null);
+  const [explainLoading, setExplainLoading] = useState(false);
+  const [reportExplanation, setReportExplanation] = useState<string | null>(null);
+  const [showExplainModal, setShowExplainModal] = useState(false);
   const [chartScope, setChartScope] = useState<'scope1' | 'scope2' | 'total'>('total');
 
   const energyTypeColors: Record<string, string> = {
@@ -1303,6 +1307,35 @@ export function ProjectDetail() {
                 {isGenerating ? <Loader2 size={18} className="animate-spin" /> : <Calendar size={18} />}
                 Generate Quarterly Reports
               </button>
+              <button
+                onClick={async () => {
+                  if (!id) return;
+                  setExplainLoading(true);
+                  try {
+                    const { data: { session } } = await supabase.auth.getSession();
+                    if (!session) return;
+                    
+                    const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/projects/${id}/explain`, {
+                      headers: { 'Authorization': `Bearer ${session.access_token}` }
+                    });
+                    
+                    if (response.ok) {
+                      const json = await response.json();
+                      setReportExplanation(json.explanation);
+                      setShowExplainModal(true);
+                    }
+                  } catch (err) {
+                    console.error('Failed to get explanation:', err);
+                  } finally {
+                    setExplainLoading(false);
+                  }
+                }}
+                disabled={explainLoading}
+                className="w-full px-6 py-4 bg-indigo-500 hover:bg-indigo-600 disabled:opacity-50 rounded-xl text-sm font-bold text-white transition-colors flex items-center justify-center gap-2 shadow-lg cursor-pointer"
+              >
+                {explainLoading ? <Loader2 size={18} className="animate-spin" /> : <Activity size={18} />}
+                Explain Report
+              </button>
             </div>
           </div>
           </div>
@@ -2283,6 +2316,66 @@ export function ProjectDetail() {
                       Download Excel Report
                     </>
                   )}
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Explain Report Modal */}
+      <AnimatePresence>
+        {showExplainModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+            onClick={() => setShowExplainModal(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="bg-white rounded-2xl p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl"
+              onClick={e => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between mb-6 pb-4 border-b border-gray-100">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 bg-gradient-to-br from-indigo-500 to-indigo-600 rounded-xl flex items-center justify-center">
+                    <Activity size={24} className="text-white" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-bold text-gray-900">Report Explanation</h3>
+                    <p className="text-xs text-gray-500">AI-generated explanation of your CBAM report</p>
+                  </div>
+                </div>
+                <button onClick={() => setShowExplainModal(false)} className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
+                  <XCircle size={20} className="text-gray-400" />
+                </button>
+              </div>
+
+              {explainLoading ? (
+                <div className="flex items-center justify-center py-12">
+                  <Loader2 size={32} className="text-indigo-500 animate-spin" />
+                  <span className="ml-3 text-gray-500">Generating explanation...</span>
+                </div>
+              ) : reportExplanation ? (
+                <div className="prose prose-sm max-w-none">
+                  {reportExplanation.split('\n\n').map((paragraph, idx) => (
+                    <p key={idx} className="text-gray-700 mb-4 leading-relaxed">{paragraph}</p>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-gray-500">No explanation available.</p>
+              )}
+
+              <div className="mt-6 pt-4 border-t border-gray-100">
+                <button
+                  onClick={() => setShowExplainModal(false)}
+                  className="w-full px-6 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-sm font-semibold transition-colors"
+                >
+                  Close
                 </button>
               </div>
             </motion.div>
