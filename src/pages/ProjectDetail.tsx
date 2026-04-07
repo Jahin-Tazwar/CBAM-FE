@@ -60,7 +60,7 @@ export function ProjectDetail() {
   const { reports, loading: reportsLoading, validation: validationFromHook, validate, generateReport, downloadExcel, generateQuarterlyReports } = useCBAMReports(id || '');
   
   // Shared project data hook (emissions + validation with caching)
-  const { emissionsData, validationData, monthlyEmissions, loading: projectDataLoading, lastUpdated, refresh: refreshProjectData, invalidateCache } = useProjectData(id);
+  const { emissionsData, validationData, monthlyEmissions, methodology, loading: projectDataLoading, lastUpdated, refresh: refreshProjectData, invalidateCache } = useProjectData(id);
   
   const [queue, setQueue] = useState<FileQueueItem[]>([]);
   
@@ -667,20 +667,36 @@ export function ProjectDetail() {
                   <Info size={20} className="text-emerald-600" />
                   Methodology
                 </h3>
-                <ul className="space-y-3">
-                  <li className="flex items-start gap-3 text-sm text-gray-600">
-                    <CheckCircle2 size={16} className="text-emerald-500 mt-0.5 flex-shrink-0" />
-                    <span>Emissions calculated using default factors (IEA 2025)</span>
-                  </li>
-                  <li className="flex items-start gap-3 text-sm text-gray-600">
-                    <CheckCircle2 size={16} className="text-emerald-500 mt-0.5 flex-shrink-0" />
-                    <span>Scope 2 calculated using grid factor for {project?.factory_country || 'Unknown'}</span>
-                  </li>
-                  <li className="flex items-start gap-3 text-sm text-gray-600">
-                    <CheckCircle2 size={16} className="text-emerald-500 mt-0.5 flex-shrink-0" />
-                    <span>No supplier-specific data provided</span>
-                  </li>
-                </ul>
+                {methodology ? (
+                  <div>
+                    <p className="text-sm font-semibold text-gray-800 mb-3">
+                      {methodology.method_type}
+                    </p>
+                    <ul className="space-y-3">
+                      {methodology.summary.map((line, idx) => (
+                        <li key={idx} className="flex items-start gap-3 text-sm text-gray-600">
+                          <CheckCircle2 size={16} className="text-emerald-500 mt-0.5 flex-shrink-0" />
+                          <span>{line}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : (
+                  <ul className="space-y-3">
+                    <li className="flex items-start gap-3 text-sm text-gray-600">
+                      <CheckCircle2 size={16} className="text-emerald-500 mt-0.5 flex-shrink-0" />
+                      <span>Emissions calculated using default factors (IEA 2025)</span>
+                    </li>
+                    <li className="flex items-start gap-3 text-sm text-gray-600">
+                      <CheckCircle2 size={16} className="text-emerald-500 mt-0.5 flex-shrink-0" />
+                      <span>Scope 2 calculated using grid factor for {project?.factory_country || 'Unknown'}</span>
+                    </li>
+                    <li className="flex items-start gap-3 text-sm text-gray-600">
+                      <CheckCircle2 size={16} className="text-emerald-500 mt-0.5 flex-shrink-0" />
+                      <span>No supplier-specific data provided</span>
+                    </li>
+                  </ul>
+                )}
               </div>
             )}
 

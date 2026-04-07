@@ -17,6 +17,12 @@ export interface MonthlyEmission {
   total: number;
 }
 
+export interface MethodologyData {
+  method_type: string;
+  summary: string[];
+  sections: Array<{ title: string; content: string }>;
+}
+
 export interface ValidationData {
   completeness: number;
   missing_months: string[];
@@ -50,6 +56,7 @@ export function useProjectData(projectId?: string) {
   const [emissionsData, setEmissionsData] = useState<EmissionsData | null>(null);
   const [validationData, setValidationData] = useState<ValidationData | null>(null);
   const [monthlyEmissions, setMonthlyEmissions] = useState<MonthlyEmission[]>([]);
+  const [methodology, setMethodology] = useState<MethodologyData | null>(null);
   const [loading, setLoading] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   
@@ -99,11 +106,13 @@ export function useProjectData(projectId?: string) {
       let emissions: EmissionsData | null = null;
       let validation: ValidationData | null = null;
       let monthlyEmissionsData: MonthlyEmission[] = [];
+      let methodologyData: MethodologyData | null = null;
 
       if (emissionsResponse.ok) {
         const emissionsJson = await emissionsResponse.json();
         emissions = emissionsJson.emissions;
         monthlyEmissionsData = emissionsJson.monthly_emissions || [];
+        methodologyData = emissionsJson.methodology || null;
       }
 
       if (validationResponse.ok) {
@@ -121,6 +130,7 @@ export function useProjectData(projectId?: string) {
       setEmissionsData(emissions);
       setValidationData(validation);
       setMonthlyEmissions(monthlyEmissionsData);
+      setMethodology(methodologyData);
       setLastUpdated(new Date());
     } catch (err) {
       console.error('Failed to fetch project data:', err);
@@ -152,6 +162,7 @@ export function useProjectData(projectId?: string) {
     emissionsData,
     validationData,
     monthlyEmissions,
+    methodology,
     loading,
     lastUpdated,
     refresh,
