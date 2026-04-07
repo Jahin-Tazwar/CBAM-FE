@@ -48,6 +48,7 @@ interface UseReportsReturn {
   aggregated: any | null;
   debugData: any | null;
   quarterlyReports: QuarterlyReport[];
+  downloadingReportId: string | null;
   fetchReports: () => Promise<void>;
   validate: () => Promise<void>;
   getDebug: () => Promise<void>;
@@ -66,6 +67,7 @@ export function useCBAMReports(projectId: string): UseReportsReturn {
   const [aggregated, setAggregated] = useState<any | null>(cached?.aggregated || null);
   const [debugData, setDebugData] = useState<any | null>(null);
   const [quarterlyReports, setQuarterlyReports] = useState<QuarterlyReport[]>([]);
+  const [downloadingReportId, setDownloadingReportId] = useState<string | null>(null);
 
   const fetchReports = useCallback(async () => {
     if (!projectId) return;
@@ -179,6 +181,7 @@ export function useCBAMReports(projectId: string): UseReportsReturn {
 
   const downloadExcel = useCallback(async (reportId: string, reportData?: CBAMReportRecord) => {
     try {
+      setDownloadingReportId(reportId);
       const blob = await downloadReportExcel(reportId);
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
@@ -203,6 +206,8 @@ export function useCBAMReports(projectId: string): UseReportsReturn {
       window.URL.revokeObjectURL(url);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to download');
+    } finally {
+      setDownloadingReportId(null);
     }
   }, []);
 
@@ -220,6 +225,7 @@ export function useCBAMReports(projectId: string): UseReportsReturn {
     aggregated,
     debugData,
     quarterlyReports,
+    downloadingReportId,
     fetchReports,
     validate,
     getDebug,

@@ -57,7 +57,7 @@ export function ProjectDetail() {
   const navigate = useNavigate();
   const { projects, loading: projectsLoading } = useProjects();
   const { energyRecords, loading: energyLoading, uploadBill, uploadBills, isProcessing: uploadProcessing, toggleLoading, result, setResult, uploadedFiles, toggleRecord, toggleFileRecords: toggleFileRecordsAction } = useEnergyData(id);
-  const { reports, loading: reportsLoading, validation: validationFromHook, validate, generateReport, downloadExcel, generateQuarterlyReports } = useCBAMReports(id || '');
+  const { reports, loading: reportsLoading, validation: validationFromHook, validate, generateReport, downloadExcel, generateQuarterlyReports, downloadingReportId } = useCBAMReports(id || '');
   
   // Shared project data hook (emissions + validation with caching)
   const { emissionsData, validationData, monthlyEmissions, methodology, loading: projectDataLoading, lastUpdated, refresh: refreshProjectData, invalidateCache } = useProjectData(id);
@@ -1308,24 +1308,46 @@ export function ProjectDetail() {
           </div>
 
           {/* Generated Reports Grid */}
-          {reports.length > 0 && (
+          {reportsLoading ? (
+            <div>
+              <h3 className="text-lg font-bold text-gray-900 mb-4">Generated Reports</h3>
+              <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {[1, 2, 3].map((i) => (
+                  <div key={i} className="bg-white rounded-xl border border-gray-200 p-4">
+                    <div className="flex items-center gap-4">
+                      <div className="w-12 h-12 bg-gray-100 rounded-xl animate-pulse" />
+                      <div className="flex-1">
+                        <div className="flex gap-2 mb-2">
+                          <div className="h-5 w-16 bg-gray-100 rounded-full animate-pulse" />
+                          <div className="h-5 w-20 bg-gray-100 rounded-full animate-pulse" />
+                        </div>
+                        <div className="h-4 w-32 bg-gray-100 rounded animate-pulse mb-2" />
+                        <div className="h-3 w-24 bg-gray-100 rounded animate-pulse" />
+                      </div>
+                    </div>
+                    <div className="mt-4 flex justify-end">
+                      <div className="h-10 w-10 bg-gray-100 rounded-xl animate-pulse" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : reports.length > 0 ? (
             <div>
               <h3 className="text-lg font-bold text-gray-900 mb-4">Generated Reports</h3>
               <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {reports.map((report) => (
-                  <ReportCard key={report.id} report={report} onDownload={downloadExcel} onViewDetails={setSelectedReport} />
+                  <ReportCard key={report.id} report={report} onDownload={downloadExcel} onViewDetails={setSelectedReport} downloadingReportId={downloadingReportId} />
                 ))}
               </div>
             </div>
-          )}
-
-          {reports.length === 0 && (
+          ) : reports.length === 0 ? (
             <div className="bg-gray-50 rounded-2xl border-2 border-dashed border-gray-200 p-12 text-center">
               <FileText size={48} className="mx-auto text-gray-300 mb-4" />
               <p className="text-gray-500 font-medium">No reports generated yet</p>
               <p className="text-sm text-gray-400 mt-1">Generate your first CBAM report above</p>
             </div>
-          )}
+          ) : null}
         </div>
       )}
 
@@ -2247,10 +2269,20 @@ export function ProjectDetail() {
                 {/* Download Button */}
                 <button
                   onClick={() => { downloadExcel(selectedReport.id, selectedReport); }}
-                  className="flex items-center justify-center gap-2 w-full px-6 py-3 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white rounded-xl text-sm font-semibold transition-all shadow-lg shadow-emerald-200 hover:shadow-xl cursor-pointer"
+                  disabled={downloadingReportId === selectedReport.id}
+                  className="flex items-center justify-center gap-2 w-full px-6 py-3 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white rounded-xl text-sm font-semibold transition-all shadow-lg shadow-emerald-200 hover:shadow-xl cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                 >
-                  <Download size={18} />
-                  Download Excel Report
+                  {downloadingReportId === selectedReport.id ? (
+                    <>
+                      <Loader2 size={18} className="animate-spin" />
+                      Downloading...
+                    </>
+                  ) : (
+                    <>
+                      <Download size={18} />
+                      Download Excel Report
+                    </>
+                  )}
                 </button>
               </div>
             </motion.div>
@@ -2307,10 +2339,11 @@ interface ReportCardProps {
   report: CBAMReportRecord;
   onDownload: (reportId: string, reportData: CBAMReportRecord) => void;
   onViewDetails: (report: CBAMReportRecord) => void;
+  downloadingReportId: string | null;
   key?: React.Key;
 }
 
-function ReportCard({ report, onDownload, onViewDetails }: ReportCardProps) {
+function ReportCard({ report, onDownload, onViewDetails, downloadingReportId }: ReportCardProps) {
   const statusColors = {
     draft: 'bg-gray-100 text-gray-600',
     verified: 'bg-blue-100 text-blue-700',
@@ -2371,10 +2404,15 @@ function ReportCard({ report, onDownload, onViewDetails }: ReportCardProps) {
       </div>
       <button
         onClick={(e) => { e.stopPropagation(); onDownload(report.id, report); }}
-        className="p-3 bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-colors text-white shadow-sm cursor-pointer"
+        className="p-3 bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-colors text-white shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
         title="Download Excel"
+        disabled={downloadingReportId === report.id}
       >
-        <Download size={18} />
+        {downloadingReportId === report.id ? (
+          <Loader2 size={18} className="animate-spin" />
+        ) : (
+          <Download size={18} />
+        )}
       </button>
     </div>
   );
