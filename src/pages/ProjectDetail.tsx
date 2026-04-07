@@ -36,7 +36,8 @@ import {
   Target,
   BarChart3,
   ExternalLink,
-  Info
+  Info,
+  Sparkles
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useDropzone } from 'react-dropzone';
@@ -102,9 +103,27 @@ export function ProjectDetail() {
   const [selectedFile, setSelectedFile] = useState<any | null>(null);
   const [selectedReport, setSelectedReport] = useState<CBAMReportRecord | null>(null);
   const [explainLoading, setExplainLoading] = useState(false);
-  const [reportExplanation, setReportExplanation] = useState<string | null>(null);
+  const [reportExplanation, setReportExplanation] = useState<any>(null);
   const [showExplainModal, setShowExplainModal] = useState(false);
+  const [insightsLoading, setInsightsLoading] = useState(false);
+  const [reportInsights, setReportInsights] = useState<any>(null);
+  const [showInsightsModal, setShowInsightsModal] = useState(false);
   const [chartScope, setChartScope] = useState<'scope1' | 'scope2' | 'total'>('total');
+  
+  // Collapsible sections state for AI Insights
+  const [insightsSections, setInsightsSections] = useState({
+    anomalies: true,
+    context: true,
+    risks: true
+  });
+  
+  // Collapsible sections state for Explain Report
+  const [explainSections, setExplainSections] = useState({
+    emissionStructure: true,
+    keyContributors: true,
+    emissionTypes: true,
+    dataQuality: true
+  });
 
   const energyTypeColors: Record<string, string> = {
     electricity: 'bg-yellow-100 text-yellow-700',
@@ -1331,10 +1350,39 @@ export function ProjectDetail() {
                   }
                 }}
                 disabled={explainLoading}
-                className="w-full px-6 py-4 bg-indigo-500 hover:bg-indigo-600 disabled:opacity-50 rounded-xl text-sm font-bold text-white transition-colors flex items-center justify-center gap-2 shadow-lg cursor-pointer"
+                className="flex-1 px-6 py-4 bg-indigo-500 hover:bg-indigo-600 disabled:opacity-50 rounded-xl text-sm font-bold text-white transition-colors flex items-center justify-center gap-2 shadow-lg cursor-pointer"
               >
                 {explainLoading ? <Loader2 size={18} className="animate-spin" /> : <Activity size={18} />}
                 Explain Report
+              </button>
+              <button
+                onClick={async () => {
+                  if (!id) return;
+                  setInsightsLoading(true);
+                  try {
+                    const { data: { session } } = await supabase.auth.getSession();
+                    if (!session) return;
+                    
+                    const response = await fetch(`${import.meta.env.VITE_API_URL || 'http://localhost:8000'}/projects/${id}/insights`, {
+                      headers: { 'Authorization': `Bearer ${session.access_token}` }
+                    });
+                    
+                    if (response.ok) {
+                      const json = await response.json();
+                      setReportInsights(json.insights);
+                      setShowInsightsModal(true);
+                    }
+                  } catch (err) {
+                    console.error('Failed to get insights:', err);
+                  } finally {
+                    setInsightsLoading(false);
+                  }
+                }}
+                disabled={insightsLoading}
+                className="flex-1 px-6 py-4 bg-violet-600 hover:bg-violet-700 disabled:opacity-50 rounded-xl text-sm font-bold text-white transition-colors flex items-center justify-center gap-2 shadow-lg cursor-pointer"
+              >
+                {insightsLoading ? <Loader2 size={18} className="animate-spin" /> : <Sparkles size={18} />}
+                AI Insights
               </button>
             </div>
           </div>
@@ -2356,23 +2404,386 @@ export function ProjectDetail() {
               </div>
 
               {explainLoading ? (
-                <div className="flex items-center justify-center py-12">
-                  <Loader2 size={32} className="text-indigo-500 animate-spin" />
-                  <span className="ml-3 text-gray-500">Generating explanation...</span>
+                <div className="space-y-4">
+                  {/* Skeleton for Emission Structure */}
+                  <div className="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-xl p-5 border border-indigo-200">
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className="w-5 h-5 bg-indigo-200 rounded animate-pulse"></div>
+                      <div className="h-4 w-32 bg-indigo-200 rounded animate-pulse"></div>
+                    </div>
+                    <div className="space-y-2">
+                      <div className="h-4 w-full bg-indigo-100 rounded animate-pulse"></div>
+                      <div className="h-4 w-3/4 bg-indigo-100 rounded animate-pulse"></div>
+                    </div>
+                  </div>
+                  {/* Skeleton for Key Contributors */}
+                  <div className="bg-white rounded-xl p-5 border border-gray-200">
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className="w-5 h-5 bg-gray-200 rounded animate-pulse"></div>
+                      <div className="h-4 w-28 bg-gray-200 rounded animate-pulse"></div>
+                    </div>
+                    <div className="space-y-2">
+                      <div className="h-4 w-full bg-gray-100 rounded animate-pulse"></div>
+                      <div className="h-4 w-4/5 bg-gray-100 rounded animate-pulse"></div>
+                    </div>
+                  </div>
+                  {/* Skeleton for Emission Types */}
+                  <div className="bg-white rounded-xl p-5 border border-gray-200">
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className="w-5 h-5 bg-gray-200 rounded animate-pulse"></div>
+                      <div className="h-4 w-32 bg-gray-200 rounded animate-pulse"></div>
+                    </div>
+                    <div className="flex gap-4">
+                      <div className="flex-1 space-y-2">
+                        <div className="h-6 w-16 bg-gray-200 rounded animate-pulse"></div>
+                        <div className="h-4 w-full bg-gray-100 rounded animate-pulse"></div>
+                      </div>
+                      <div className="flex-1 space-y-2">
+                        <div className="h-6 w-16 bg-gray-200 rounded animate-pulse"></div>
+                        <div className="h-4 w-full bg-gray-100 rounded animate-pulse"></div>
+                      </div>
+                    </div>
+                  </div>
+                  {/* Skeleton for Data Quality */}
+                  <div className="bg-gray-50 rounded-xl p-5 border border-gray-200">
+                    <div className="flex items-center gap-2 mb-3">
+                      <div className="w-5 h-5 bg-gray-200 rounded animate-pulse"></div>
+                      <div className="h-4 w-32 bg-gray-200 rounded animate-pulse"></div>
+                    </div>
+                    <div className="h-4 w-48 bg-gray-100 rounded animate-pulse"></div>
+                  </div>
                 </div>
-              ) : reportExplanation ? (
-                <div className="prose prose-sm max-w-none">
-                  {reportExplanation.split('\n\n').map((paragraph, idx) => (
-                    <p key={idx} className="text-gray-700 mb-4 leading-relaxed">{paragraph}</p>
-                  ))}
+              ) : reportExplanation && typeof reportExplanation === 'object' ? (
+                <div className="space-y-6">
+                  {/* Emission Structure - Interpretation */}
+                  {reportExplanation.emission_structure && (
+                    <div className="bg-gradient-to-br from-indigo-50 to-indigo-100 rounded-xl p-5 border border-indigo-200">
+                      <h4 className="text-sm font-semibold text-indigo-800 mb-3 flex items-center gap-2">
+                        <span>📖</span> Emission Structure
+                      </h4>
+                      <p className="text-sm text-indigo-700 leading-relaxed">
+                        {reportExplanation.emission_structure}
+                      </p>
+                    </div>
+                  )}
+
+                  {/* Key Contributors - Interpretation */}
+                  {reportExplanation.key_contributors && reportExplanation.key_contributors.length > 0 && (
+                    <div className="bg-white rounded-xl p-5 border border-gray-200">
+                      <h4 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+                        <span>🔑</span> Key Contributors
+                      </h4>
+                      <ul className="space-y-2">
+                        {reportExplanation.key_contributors.map((item: string, idx: number) => (
+                          <li key={idx} className="text-sm text-gray-600 flex items-start gap-2">
+                            <span className="text-indigo-500 mt-0.5">•</span>
+                            {item}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Emission Types - Explanation */}
+                  {reportExplanation.emission_types && (
+                    <div className="bg-white rounded-xl p-5 border border-gray-200">
+                      <h4 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+                        <span>📚</span> Emission Types Explained
+                      </h4>
+                      <div className="space-y-3">
+                        <div className="flex items-start gap-3">
+                          <div className="bg-gray-800 text-white text-xs px-2 py-1 rounded font-semibold">Scope 1</div>
+                          <p className="text-sm text-gray-600">{reportExplanation.emission_types.scope1}</p>
+                        </div>
+                        <div className="flex items-start gap-3">
+                          <div className="bg-yellow-500 text-white text-xs px-2 py-1 rounded font-semibold">Scope 2</div>
+                          <p className="text-sm text-gray-600">{reportExplanation.emission_types.scope2}</p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Data Quality Interpretation */}
+                  {reportExplanation.data_quality_interpretation && (
+                    <div className="bg-gray-50 rounded-xl p-5 border border-gray-200">
+                      <h4 className="text-sm font-semibold text-gray-700 mb-3 flex items-center gap-2">
+                        <span>✅</span> Data Quality Interpretation
+                      </h4>
+                      <div className="space-y-2">
+                        <p className="text-sm text-gray-600">
+                          {reportExplanation.data_quality_interpretation.level_interpretation}
+                        </p>
+                        {reportExplanation.data_quality_interpretation.completeness_note && (
+                          <p className="text-sm text-gray-600">
+                            {reportExplanation.data_quality_interpretation.completeness_note}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Legacy fallback for old format */}
+                  {reportExplanation.summary && !reportExplanation.emission_structure && (
+                    <div className="bg-amber-50 rounded-xl p-4 border border-amber-200">
+                      <p className="text-sm text-amber-800">Explanation format updating. Please regenerate.</p>
+                    </div>
+                  )}
                 </div>
               ) : (
-                <p className="text-gray-500">No explanation available.</p>
+                <div className="flex flex-col items-center justify-center py-12 text-center">
+                  <div className="w-16 h-16 bg-indigo-50 rounded-full flex items-center justify-center mb-4">
+                    <Activity size={24} className="text-indigo-400" />
+                  </div>
+                  <p className="text-gray-500 font-medium">No explanation available</p>
+                  <p className="text-gray-400 text-sm mt-1">Click "Explain Report" to generate analysis</p>
+                </div>
               )}
 
               <div className="mt-6 pt-4 border-t border-gray-100">
                 <button
                   onClick={() => setShowExplainModal(false)}
+                  className="w-full px-6 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-sm font-semibold transition-colors"
+                >
+                  Close
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* AI Insights Modal */}
+      <AnimatePresence>
+        {showInsightsModal && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+            onClick={() => setShowInsightsModal(false)}
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="bg-white rounded-2xl p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl"
+              onClick={e => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between mb-6 pb-4 border-b border-violet-100">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 bg-gradient-to-br from-violet-500 to-violet-600 rounded-xl flex items-center justify-center">
+                    <Sparkles size={24} className="text-white" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-bold text-gray-900">AI Insights</h3>
+                    <p className="text-xs text-violet-600">Deep analysis with industry context</p>
+                  </div>
+                </div>
+                <button onClick={() => setShowInsightsModal(false)} className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
+                  <XCircle size={20} className="text-gray-400" />
+                </button>
+              </div>
+
+              {insightsLoading ? (
+                <div className="space-y-4">
+                  {/* Skeleton for Disclaimer */}
+                  <div className="bg-amber-50 rounded-xl p-4 border border-amber-200 flex items-start gap-3">
+                    <div className="w-5 h-5 bg-amber-200 rounded animate-pulse"></div>
+                    <div className="flex-1 space-y-2">
+                      <div className="h-3 w-full bg-amber-100 rounded animate-pulse"></div>
+                      <div className="h-3 w-3/4 bg-amber-100 rounded animate-pulse"></div>
+                    </div>
+                  </div>
+                  {/* Skeleton for Data-Based Facts */}
+                  <div className="bg-gray-50 rounded-xl p-5 border border-gray-200">
+                    <div className="h-4 w-32 bg-gray-200 rounded animate-pulse mb-3"></div>
+                    <div className="space-y-2">
+                      <div className="h-4 w-full bg-gray-100 rounded animate-pulse"></div>
+                      <div className="h-4 w-4/5 bg-gray-100 rounded animate-pulse"></div>
+                    </div>
+                  </div>
+                  {/* Skeleton for Key Findings */}
+                  <div className="space-y-3">
+                    <div className="h-4 w-24 bg-gray-200 rounded animate-pulse"></div>
+                    <div className="h-20 w-full bg-gray-100 rounded animate-pulse"></div>
+                    <div className="h-16 w-full bg-gray-100 rounded animate-pulse"></div>
+                  </div>
+                  {/* Skeleton for Recommendations */}
+                  <div className="bg-violet-50 rounded-xl p-5 border border-violet-200">
+                    <div className="h-4 w-32 bg-violet-200 rounded animate-pulse mb-3"></div>
+                    <div className="space-y-2">
+                      <div className="h-4 w-full bg-violet-100 rounded animate-pulse"></div>
+                      <div className="h-4 w-4/5 bg-violet-100 rounded animate-pulse"></div>
+                    </div>
+                  </div>
+                </div>
+              ) : reportInsights && typeof reportInsights === 'object' ? (
+                <div className="space-y-6">
+                  {/* Disclaimer */}
+                  {reportInsights.disclaimer && (
+                    <div className="bg-amber-50 rounded-xl p-4 border border-amber-200 flex items-start gap-3">
+                      <span className="text-amber-600 text-lg">⚠️</span>
+                      <p className="text-xs text-amber-800">{reportInsights.disclaimer}</p>
+                    </div>
+                  )}
+
+                  {/* Data-Based Facts */}
+                  {reportInsights.facts && reportInsights.facts.length > 0 && (
+                    <div className="bg-gray-50 rounded-xl p-5 border border-gray-200">
+                      <h4 className="text-sm font-semibold text-gray-700 mb-3 uppercase tracking-wide">Data-Based Facts</h4>
+                      <ul className="space-y-2">
+                        {reportInsights.facts.map((fact: string, idx: number) => (
+                          <li key={idx} className="text-sm text-gray-600 flex items-start gap-2">
+                            <span className="text-gray-400 mt-1">•</span>
+                            {fact}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {/* Key Findings */}
+                  {reportInsights.key_findings && reportInsights.key_findings.length > 0 && (
+                    <div className="space-y-3">
+                      <h4 className="text-sm font-semibold text-gray-700 uppercase tracking-wide">Key Findings</h4>
+                      {reportInsights.key_findings.map((finding: any, idx: number) => (
+                        <div key={idx} className={`rounded-xl p-4 border ${
+                          finding.type === 'warning' ? 'bg-amber-50 border-amber-200' :
+                          finding.type === 'info' ? 'bg-blue-50 border-blue-200' :
+                          finding.type === 'success' ? 'bg-green-50 border-green-200' :
+                          'bg-gray-50 border-gray-200'
+                        }`}>
+                          <div className="flex items-start gap-3">
+                            <span className="text-xl">{finding.icon || '📊'}</span>
+                            <div>
+                              <p className="font-semibold text-gray-800">{finding.title}</p>
+                              {finding.description && (
+                                <p className="text-sm text-gray-600 mt-1">{finding.description}</p>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {/* Analysis Sections - Collapsible */}
+                  {reportInsights.analysis && (
+                    <div className="space-y-3">
+                      {/* Anomalies */}
+                      {reportInsights.analysis.anomalies && reportInsights.analysis.anomalies.length > 0 && (
+                        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                          <button 
+                            onClick={() => setInsightsSections(prev => ({...prev, anomalies: !prev.anomalies}))}
+                            className="w-full p-4 flex items-center justify-between hover:bg-gray-50 transition-colors"
+                          >
+                            <h4 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                              <span className="text-amber-500">⚠️</span> Anomalies
+                            </h4>
+                            {insightsSections.anomalies ? (
+                              <ChevronUp size={18} className="text-gray-400" />
+                            ) : (
+                              <ChevronDown size={18} className="text-gray-400" />
+                            )}
+                          </button>
+                          {insightsSections.anomalies && (
+                            <div className="px-4 pb-4">
+                              <ul className="space-y-2">
+                                {reportInsights.analysis.anomalies.map((item: string, idx: number) => (
+                                  <li key={idx} className="text-sm text-gray-600">{item}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Industry Context */}
+                      {reportInsights.analysis.context && reportInsights.analysis.context.length > 0 && (
+                        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                          <button 
+                            onClick={() => setInsightsSections(prev => ({...prev, context: !prev.context}))}
+                            className="w-full p-4 flex items-center justify-between hover:bg-gray-50 transition-colors"
+                          >
+                            <h4 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                              <span className="text-blue-500">📊</span> Industry Context
+                            </h4>
+                            {insightsSections.context ? (
+                              <ChevronUp size={18} className="text-gray-400" />
+                            ) : (
+                              <ChevronDown size={18} className="text-gray-400" />
+                            )}
+                          </button>
+                          {insightsSections.context && (
+                            <div className="px-4 pb-4">
+                              <ul className="space-y-2">
+                                {reportInsights.analysis.context.map((item: string, idx: number) => (
+                                  <li key={idx} className="text-sm text-gray-600">{item}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Risks */}
+                      {reportInsights.analysis.risks && reportInsights.analysis.risks.length > 0 && (
+                        <div className="bg-white rounded-xl border border-gray-200 overflow-hidden">
+                          <button 
+                            onClick={() => setInsightsSections(prev => ({...prev, risks: !prev.risks}))}
+                            className="w-full p-4 flex items-center justify-between hover:bg-gray-50 transition-colors"
+                          >
+                            <h4 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
+                              <span className="text-red-500">🔴</span> Potential Risks
+                            </h4>
+                            {insightsSections.risks ? (
+                              <ChevronUp size={18} className="text-gray-400" />
+                            ) : (
+                              <ChevronDown size={18} className="text-gray-400" />
+                            )}
+                          </button>
+                          {insightsSections.risks && (
+                            <div className="px-4 pb-4">
+                              <ul className="space-y-2">
+                                {reportInsights.analysis.risks.map((item: string, idx: number) => (
+                                  <li key={idx} className="text-sm text-gray-600">{item}</li>
+                                ))}
+                              </ul>
+                            </div>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Recommendations */}
+                  {reportInsights.recommendations && reportInsights.recommendations.length > 0 && (
+                    <div className="bg-gradient-to-br from-violet-50 to-violet-100 rounded-xl p-5 border border-violet-200">
+                      <h4 className="text-sm font-semibold text-violet-800 mb-4 uppercase tracking-wide">Recommendations</h4>
+                      <ul className="space-y-3">
+                        {reportInsights.recommendations.map((rec: string, idx: number) => (
+                          <li key={idx} className="flex items-start gap-3">
+                            <span className="text-violet-600 mt-0.5">✔</span>
+                            <span className="text-sm text-violet-800">{rec}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <div className="flex flex-col items-center justify-center py-12 text-center">
+                  <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mb-4">
+                    <Sparkles size={24} className="text-gray-400" />
+                  </div>
+                  <p className="text-gray-500 font-medium">No insights available</p>
+                  <p className="text-gray-400 text-sm mt-1">Click "AI Insights" to generate analysis</p>
+                </div>
+              )}
+
+              <div className="mt-6 pt-4 border-t border-violet-100">
+                <button
+                  onClick={() => setShowInsightsModal(false)}
                   className="w-full px-6 py-3 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-xl text-sm font-semibold transition-colors"
                 >
                   Close
