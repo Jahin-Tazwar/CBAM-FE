@@ -51,6 +51,9 @@ export function History() {
     const fetchRecords = async () => {
       setLoading(true);
       try {
+        const { data: { user } } = await supabase.auth.getUser();
+        if (!user) return;
+        
         const { data: { session } } = await supabase.auth.getSession();
         if (!session) return;
         const response = await fetch(`${API_BASE_URL}/energy/${selectedProjectId}`, {

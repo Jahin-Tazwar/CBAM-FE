@@ -92,6 +92,9 @@ export function useAudit(projectId?: string) {
       }
 
       // Ensure session is fresh
+      const { data: { user: authUser } } = await supabase.auth.getUser();
+      if (!authUser) throw new Error('Your session has expired. Please log out and log back in.');
+      
       const { data: { session: currentSession }, error: sessionError } = await supabase.auth.getSession();
       if (sessionError || !currentSession) {
         throw new Error('Your session has expired. Please log out and log back in.');
@@ -226,6 +229,9 @@ export function useAudit(projectId?: string) {
   };
 
   const downloadReport = async (auditId: string) => {
+    const { data: { user: authUser } } = await supabase.auth.getUser();
+    if (!authUser) throw new Error('User not authenticated');
+    
     const { data: { session: currentSession } } = await supabase.auth.getSession();
     if (!currentSession) throw new Error('User not authenticated');
 

@@ -80,6 +80,9 @@ export function useProjectData(projectId?: string) {
 
     setLoading(true);
     try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
       const { data: { session } } = await supabase.auth.getSession();
       if (!session) return;
 

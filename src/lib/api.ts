@@ -150,6 +150,9 @@ interface QuarterlyReport {
 }
 
 export async function getAuthHeaders(): Promise<HeadersInit> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error('Not authenticated');
+  
   const { data: { session } } = await supabase.auth.getSession();
   const token = session?.access_token;
   
@@ -395,6 +398,9 @@ export async function downloadReportExcel(reportId: string): Promise<Blob> {
 }
 
 export async function downloadExcelFile(url: string, filename: string): Promise<void> {
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error('Not authenticated');
+  
   const { data: { session } } = await supabase.auth.getSession();
   const token = session?.access_token;
   

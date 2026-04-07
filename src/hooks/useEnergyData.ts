@@ -35,6 +35,9 @@ export function useEnergyData(projectId?: string) {
       const baseUrl = API_BASE_URL.replace(/\/$/, '');
       const targetUrl = `${baseUrl}/energy/${projectId}`;
       
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error('Not authenticated');
+      
       const { data: { session: currentSession } } = await supabase.auth.getSession();
       if (!currentSession) throw new Error('Not authenticated');
 
@@ -86,6 +89,9 @@ export function useEnergyData(projectId?: string) {
     setResult({ status: 'uploading' });
 
     try {
+      const { data: { user: authUser } } = await supabase.auth.getUser();
+      if (!authUser) throw new Error('Your session has expired. Please log out and log back in.');
+      
       const { data: { session: currentSession }, error: sessionError } = await supabase.auth.getSession();
       if (sessionError || !currentSession) {
         throw new Error('Your session has expired. Please log out and log back in.');
@@ -153,6 +159,9 @@ export function useEnergyData(projectId?: string) {
     setResult({ status: 'uploading' });
 
     try {
+      const { data: { user: authUser } } = await supabase.auth.getUser();
+      if (!authUser) throw new Error('Your session has expired. Please log out and log back in.');
+      
       const { data: { session: currentSession }, error: sessionError } = await supabase.auth.getSession();
       if (sessionError || !currentSession) {
         throw new Error('Your session has expired. Please log out and log back in.');
