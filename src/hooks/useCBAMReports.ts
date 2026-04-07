@@ -186,9 +186,15 @@ export function useCBAMReports(projectId: string): UseReportsReturn {
       
       const quarter = reportData?.json_report?.reporting_period?.quarter || '';
       const year = reportData?.json_report?.reporting_period?.year || '';
-      const filename = quarter && year 
-        ? `CBAM_Report_${quarter}_${year}_${reportId}.xlsx`
-        : `CBAM_Report_${reportId}.xlsx`;
+      
+      let filename;
+      if (quarter && year) {
+        filename = `CBAM_Report_${quarter}_${year}_${reportId}.xlsx`;
+      } else if (year) {
+        filename = `CBAM_Report_annual_${reportId}.xlsx`;
+      } else {
+        filename = `CBAM_Report_${reportId}.xlsx`;
+      }
       
       link.download = filename;
       document.body.appendChild(link);
