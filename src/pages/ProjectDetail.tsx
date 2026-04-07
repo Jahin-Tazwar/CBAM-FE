@@ -2231,6 +2231,12 @@ export function ProjectDetail() {
                       {(selectedReport.json_report as any).reporting_period.quarter}
                     </span>
                   )}
+                  <span className="px-3 py-1 rounded-full text-xs font-bold uppercase bg-gray-100 text-gray-700">
+                    Status: {selectedReport.status}
+                  </span>
+                  <span className="px-3 py-1 rounded-full text-xs font-bold uppercase bg-emerald-100 text-emerald-700">
+                    Format: {selectedReport.reporting_format}
+                  </span>
                   {(selectedReport.json_report as any)?.methodology?.method_type && (
                     <span className="px-3 py-1 rounded-full text-xs font-bold uppercase bg-indigo-100 text-indigo-700">
                       {(selectedReport.json_report as any).methodology.method_type}
