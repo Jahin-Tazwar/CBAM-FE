@@ -99,6 +99,7 @@ export function ProjectDetail() {
   const [showConsistencyWarnings, setShowConsistencyWarnings] = useState(false);
   const [selectedRecord, setSelectedRecord] = useState<any | null>(null);
   const [selectedFile, setSelectedFile] = useState<any | null>(null);
+  const [selectedReport, setSelectedReport] = useState<CBAMReportRecord | null>(null);
   const [chartScope, setChartScope] = useState<'scope1' | 'scope2' | 'total'>('total');
 
   const energyTypeColors: Record<string, string> = {
@@ -1312,7 +1313,7 @@ export function ProjectDetail() {
               <h3 className="text-lg font-bold text-gray-900 mb-4">Generated Reports</h3>
               <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {reports.map((report) => (
-                  <ReportCard key={report.id} report={report} onDownload={downloadExcel} />
+                  <ReportCard key={report.id} report={report} onDownload={downloadExcel} onViewDetails={setSelectedReport} />
                 ))}
               </div>
             </div>
@@ -2092,6 +2093,164 @@ export function ProjectDetail() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Report Details Modal */}
+      <AnimatePresence>
+        {selectedReport && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4"
+            onClick={() => setSelectedReport(null)}
+          >
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="bg-white rounded-2xl p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl"
+              onClick={e => e.stopPropagation()}
+            >
+              <div className="flex items-center justify-between mb-6 pb-4 border-b border-gray-100">
+                <div className="flex items-center gap-3">
+                  <div className="w-12 h-12 bg-gradient-to-br from-emerald-500 to-emerald-600 rounded-xl flex items-center justify-center">
+                    <FileText size={24} className="text-white" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-bold text-gray-900">Report Details</h3>
+                    <p className="text-xs text-gray-500">Generated CBAM report information</p>
+                  </div>
+                </div>
+                <button onClick={() => setSelectedReport(null)} className="p-2 hover:bg-gray-100 rounded-lg transition-colors">
+                  <XCircle size={20} className="text-gray-400" />
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                {/* Report Period */}
+                <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
+                  <div className="flex items-center gap-2 mb-2">
+                    <Calendar size={16} className="text-gray-400" />
+                    <p className="text-xs font-medium text-gray-400 uppercase">Report Period</p>
+                  </div>
+                  <p className="text-sm font-semibold text-gray-900">
+                    {selectedReport.reporting_period_start && selectedReport.reporting_period_end
+                      ? `${new Date(selectedReport.reporting_period_start).toLocaleDateString()} - ${new Date(selectedReport.reporting_period_end).toLocaleDateString()}`
+                      : 'N/A'}
+                  </p>
+                </div>
+
+                {/* Emissions Summary */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Flame size={16} className="text-gray-400" />
+                      <p className="text-xs font-medium text-gray-400 uppercase">Total Emissions</p>
+                    </div>
+                    <p className="text-lg font-bold text-gray-900">
+                      {selectedReport.emissions_total.toLocaleString(undefined, { maximumFractionDigits: 2 })} tCO₂e
+                    </p>
+                  </div>
+                  <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Gauge size={16} className="text-gray-400" />
+                      <p className="text-xs font-medium text-gray-400 uppercase">Per Tonne</p>
+                    </div>
+                    <p className="text-lg font-bold text-gray-900">
+                      {selectedReport.emissions_per_tonne.toLocaleString(undefined, { maximumFractionDigits: 4 })} tCO₂e/tne
+                    </p>
+                  </div>
+                </div>
+
+                {/* Scope Breakdown */}
+                <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
+                  <p className="text-xs font-medium text-gray-400 uppercase mb-3">Scope Breakdown</p>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="bg-white rounded-lg p-3 border border-gray-200">
+                      <p className="text-xs text-gray-500 mb-1">Scope 1 (Direct)</p>
+                      <p className="text-sm font-bold text-gray-900">
+                        {selectedReport.emissions_scope1?.toLocaleString(undefined, { maximumFractionDigits: 2 }) || '0'} tCO₂e
+                      </p>
+                    </div>
+                    <div className="bg-white rounded-lg p-3 border border-gray-200">
+                      <p className="text-xs text-gray-500 mb-1">Scope 2 (Indirect)</p>
+                      <p className="text-sm font-bold text-gray-900">
+                        {selectedReport.emissions_scope2?.toLocaleString(undefined, { maximumFractionDigits: 2 }) || '0'} tCO₂e
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Production & Quality */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Package size={16} className="text-gray-400" />
+                      <p className="text-xs font-medium text-gray-400 uppercase">Production Volume</p>
+                    </div>
+                    <p className="text-sm font-semibold text-gray-900">
+                      {selectedReport.production_volume?.toLocaleString() || '0'} {selectedReport.production_unit || 'tonnes'}
+                    </p>
+                  </div>
+                  <div className="bg-gray-50 rounded-xl p-4 border border-gray-100">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Activity size={16} className="text-gray-400" />
+                      <p className="text-xs font-medium text-gray-400 uppercase">Data Quality</p>
+                    </div>
+                    <span className={cn(
+                      "inline-block px-2 py-1 rounded-full text-xs font-bold uppercase",
+                      selectedReport.data_quality === 'high' ? 'bg-emerald-100 text-emerald-700' :
+                      selectedReport.data_quality === 'medium' ? 'bg-amber-100 text-amber-700' :
+                      'bg-red-100 text-red-700'
+                    )}>
+                      {selectedReport.data_quality || 'N/A'}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Status & Format */}
+                <div className="flex gap-2 flex-wrap">
+                  <span className={cn(
+                    "px-3 py-1 rounded-full text-xs font-bold uppercase",
+                    selectedReport.status === 'draft' ? 'bg-gray-100 text-gray-600' :
+                    selectedReport.status === 'verified' ? 'bg-blue-100 text-blue-700' :
+                    selectedReport.status === 'submitted' ? 'bg-amber-100 text-amber-700' :
+                    selectedReport.status === 'accepted' ? 'bg-emerald-100 text-emerald-700' :
+                    'bg-red-100 text-red-700'
+                  )}>
+                    {selectedReport.status}
+                  </span>
+                  <span className={cn(
+                    "px-3 py-1 rounded-full text-xs font-bold uppercase",
+                    selectedReport.reporting_format === 'transitional' ? 'bg-emerald-100 text-emerald-700' : 'bg-blue-100 text-blue-700'
+                  )}>
+                    {selectedReport.reporting_format}
+                  </span>
+                  {(selectedReport.json_report as any)?.reporting_period?.quarter && (
+                    <span className="px-3 py-1 rounded-full text-xs font-bold uppercase bg-purple-100 text-purple-700">
+                      {(selectedReport.json_report as any).reporting_period.quarter}
+                    </span>
+                  )}
+                  {(selectedReport.json_report as any)?.methodology?.method_type && (
+                    <span className="px-3 py-1 rounded-full text-xs font-bold uppercase bg-indigo-100 text-indigo-700">
+                      {(selectedReport.json_report as any).methodology.method_type}
+                    </span>
+                  )}
+                </div>
+
+                {/* Download Button */}
+                <button
+                  onClick={() => { downloadExcel(selectedReport.id, selectedReport); }}
+                  className="flex items-center justify-center gap-2 w-full px-6 py-3 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white rounded-xl text-sm font-semibold transition-all shadow-lg shadow-emerald-200 hover:shadow-xl"
+                >
+                  <Download size={18} />
+                  Download Excel Report
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   );
 }
@@ -2141,10 +2300,11 @@ function QueueItem({ item }: { item: FileQueueItem; key?: React.Key }) {
 interface ReportCardProps {
   report: CBAMReportRecord;
   onDownload: (reportId: string, reportData: CBAMReportRecord) => void;
+  onViewDetails: (report: CBAMReportRecord) => void;
   key?: React.Key;
 }
 
-function ReportCard({ report, onDownload }: ReportCardProps) {
+function ReportCard({ report, onDownload, onViewDetails }: ReportCardProps) {
   const statusColors = {
     draft: 'bg-gray-100 text-gray-600',
     verified: 'bg-blue-100 text-blue-700',
@@ -2162,15 +2322,24 @@ function ReportCard({ report, onDownload }: ReportCardProps) {
   const quarter = rp?.quarter;
   const year = rp?.year;
   const quarterLabel = quarter && year ? `${quarter} ${year}` : null;
+  const isAnnual = !quarter;
 
   return (
-    <div className="bg-white rounded-xl border border-gray-200 p-4 flex items-center justify-between hover:shadow-md transition-shadow">
+    <div 
+      onClick={() => onViewDetails(report)}
+      className="bg-white rounded-xl border border-gray-200 p-4 flex items-center justify-between hover:shadow-md transition-all cursor-pointer hover:border-emerald-300"
+    >
       <div className="flex items-center gap-4">
         <div className="w-12 h-12 bg-emerald-50 rounded-xl flex items-center justify-center text-emerald-600">
           <FileText size={24} />
         </div>
         <div>
           <div className="flex items-center gap-2 mb-1">
+            {isAnnual && (
+              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-indigo-100 text-indigo-700">
+                Annual
+              </span>
+            )}
             {quarterLabel && (
               <span className="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-purple-100 text-purple-700">
                 {quarterLabel}
@@ -2184,7 +2353,10 @@ function ReportCard({ report, onDownload }: ReportCardProps) {
             </span>
           </div>
           <p className="text-sm font-semibold text-gray-900">
-            {report.emissions_total.toFixed(2)} tCO₂e | <span className="font-medium text-gray-600">{(report.emissions_per_tonne).toFixed(4)} tCO₂e/tne</span>
+            <span className="text-gray-900">Total: </span>
+            {report.emissions_total.toLocaleString(undefined, { maximumFractionDigits: 2 })} tCO₂e
+            <span className="text-gray-400"> | </span>
+            <span className="font-medium text-gray-600">{(report.emissions_per_tonne).toLocaleString(undefined, { maximumFractionDigits: 2 })} tCO₂e/tne</span>
           </p>
           <p className="text-xs text-gray-500 mt-0.5">
             {format(new Date(report.created_at), 'MMM d, yyyy')} • Quality: {report.data_quality}
@@ -2192,7 +2364,7 @@ function ReportCard({ report, onDownload }: ReportCardProps) {
         </div>
       </div>
       <button
-        onClick={() => onDownload(report.id, report)}
+        onClick={(e) => { e.stopPropagation(); onDownload(report.id, report); }}
         className="p-3 bg-emerald-600 hover:bg-emerald-700 rounded-xl transition-colors text-white shadow-sm cursor-pointer"
         title="Download Excel"
       >
