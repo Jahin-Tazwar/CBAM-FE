@@ -2241,7 +2241,7 @@ export function ProjectDetail() {
                 {/* Download Button */}
                 <button
                   onClick={() => { downloadExcel(selectedReport.id, selectedReport); }}
-                  className="flex items-center justify-center gap-2 w-full px-6 py-3 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white rounded-xl text-sm font-semibold transition-all shadow-lg shadow-emerald-200 hover:shadow-xl"
+                  className="flex items-center justify-center gap-2 w-full px-6 py-3 bg-gradient-to-r from-emerald-500 to-emerald-600 hover:from-emerald-600 hover:to-emerald-700 text-white rounded-xl text-sm font-semibold transition-all shadow-lg shadow-emerald-200 hover:shadow-xl cursor-pointer"
                 >
                   <Download size={18} />
                   Download Excel Report
